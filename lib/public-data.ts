@@ -305,3 +305,10 @@ export async function inspectionFee(id: string): Promise<number | null> {
   if (error) return null;
   return (data as { inspection_fee: number | null } | null)?.inspection_fee ?? null;
 }
+
+// Roommates still needed in a shared room (SQL 015). null = not counted.
+export async function spacesLeft(id: string): Promise<number | null> {
+  const { data, error } = await publicClient().from("listings").select("spaces_left").eq("id", id).maybeSingle();
+  if (error) return null;
+  return (data as { spaces_left: number | null } | null)?.spaces_left ?? null;
+}

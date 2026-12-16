@@ -97,6 +97,10 @@ export async function payableRoom(listingId: string, kind: PaymentKind): Promise
   const room = data as unknown as RoomRow | null;
   if (!room || !room.is_published || !room.agents?.is_active || !room.room_type) return { error: "This room isn't on FUT Homes any more." };
   if (room.status === "taken") return { error: "Sorry, this room has just been taken." };
+  if (kind === "move_in" && room.room_type === "shared") {
+    const { data: s } = await secretClient().from("listings").select("spaces_left").eq("id", room.id).maybeSingle();
+    if ((s as { spaces_left: number | null } | null)?.spaces_left === 0) return { error: "Sorry, all the roommate spaces in this room are taken." };
+  }
 
   const items: Item[] = [];
   if (kind === "inspection") {
@@ -212,8 +216,9 @@ export async function finalizePayment(reference: string): Promise<Payment | null
     return payment;
   }
 
-  const { data: no } = await db.rpc("next_receipt_no");
-  const { data: updated } = await db
+  const { data: no, error: noError } = await db.rpc("next_receipt_no");
+  if (noError) console.error(`Payment ${reference}: receipt number`, noError);
+  const { data: updated, error: updateError } = await db
     .from("payments")
     .update({
       status: "paid",
@@ -225,14 +230,28 @@ export async function finalizePayment(reference: string): Promise<Payment | null
     .eq("status", "pending")
     .select("*")
     .maybeSingle();
+  if (updateError) console.error(`Payment ${reference}: saving as paid failed`, updateError);
   if (!updated) return getPayment(reference); // someone else finished it first
 
   const paid = updated as Payment;
   // A paid move-in takes the room off the market, so nobody else pays for
-  // it. Shared rooms have more than one space, so they stay up.
-  if (paid.kind === "move_in" && paid.listing_id && paid.room_snapshot.room_type !== "shared") {
+  // it. Shared rooms count down "roommates needed" and come down at 0
+  // (if Rhema didn't set a number, they stay up).
+  if (paid.kind === "move_in" && paid.listing_id) {
     const now = new Date().toISOString();
-    await db.from("listings").update({ status: "taken", taken_at: now }).eq("id", paid.listing_id).eq("status", "available");
+    const takeDown = () =>
+      db.from("listings").update({ status: "taken", taken_at: now }).eq("id", paid.listing_id!).eq("status", "available");
+    if (paid.room_snapshot.room_type !== "shared") {
+      await takeDown();
+    } else {
+      const { data: s } = await db.from("listings").select("spaces_left").eq("id", paid.listing_id).maybeSingle();
+      const left = (s as { spaces_left: number | null } | null)?.spaces_left ?? null;
+      if (left !== null) {
+        const next = Math.max(0, left - 1);
+        await db.from("listings").update({ spaces_left: next }).eq("id", paid.listing_id).eq("spaces_left", left);
+        if (next === 0) await takeDown();
+      }
+    }
   }
   return paid;
 }

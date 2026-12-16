@@ -28,7 +28,7 @@ import { shareData, shortLink } from "@/lib/share";
 import { badgeLevel } from "@/lib/agent-checks";
 import { FUT_HOMES_WHATSAPP, whatsappLink } from "@/lib/contact";
 import { paymentsEnabled } from "@/lib/payments";
-import { inspectionFee } from "@/lib/public-data";
+import { inspectionFee, spacesLeft } from "@/lib/public-data";
 
 export const instant = false;
 
@@ -146,6 +146,7 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
   const more = taken ? null : await moreNearby(listing);
   const canPay = !taken && paymentsEnabled();
   const inspection = canPay ? await inspectionFee(listing.id) : null;
+  const spaces = listing.room_type === "shared" && !taken ? await spacesLeft(listing.id) : null;
   const moveInTotal = listing.price + (listing.agent_fee ?? 0) + (listing.caution_fee ?? 0);
   const moreHref = more?.area && !more.label.includes(" near ")
     ? `/rooms?where=${encodeURIComponent("area:" + more.area)}`
@@ -196,7 +197,16 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
             {formatNaira(listing.price)}
             <span className="text-sm font-bold">{rentUnit(listing.rent_months, true)}</span>
           </span>
-          {listing.room_type === "shared" && <span className="text-sm font-bold text-muted">Price is your share</span>}
+          {listing.room_type === "shared" && (
+            <span className="text-sm font-bold text-muted">
+              Price is your share
+              {spaces ? (
+                <span className="ml-2 rounded-full border-2 border-ink bg-sticker-mint px-2 py-0.5 text-ink">
+                  {spaces} {spaces === 1 ? "roommate" : "roommates"} needed
+                </span>
+              ) : null}
+            </span>
+          )}
         </p>
       </section>
 

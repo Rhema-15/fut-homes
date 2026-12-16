@@ -55,6 +55,7 @@ export type ListingDefaults = {
   agent_fee: number | null;
   caution_fee: number | null;
   inspection_fee?: number | null;
+  spaces_left?: number | null;
   roommate_gender?: string | null;
   rent_months?: number | null;
   location?: string | null;
@@ -389,6 +390,11 @@ export default function ListingForm({
             <option value="male">Males only</option>
             <option value="any">Any gender</option>
           </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Roommates needed (shared rooms)
+          <input name="spaces_left" type="number" min={0} max={20} defaultValue={listing?.spaces_left ?? ""} inputMode="numeric" placeholder="2" className={input} />
+          <span className="text-xs text-neutral-500">Goes down by 1 with each paid move-in. At 0 the room is marked taken.</span>
         </label>
                 <label className="flex flex-col gap-1 text-sm">
           Location (what students search by)
