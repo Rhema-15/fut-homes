@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { formatNaira } from "@/lib/options";
 import { type Payment, KIND_LABEL, receiptNumber } from "@/lib/payments";
 import { paidDate, phoneDisplay, roomLine } from "@/lib/receipt";
-import { setAgentPaid } from "./actions";
+import { emailReceipt, setAgentPaid } from "./actions";
+import { emailEnabled } from "@/lib/email";
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/admin/payments">) {
   const show = (await searchParams).show === "all" ? "all" : "paid";
@@ -88,6 +89,13 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
                 <a href={`/receipt/${p.reference}`} target="_blank" rel="noopener noreferrer" className="underline">
                   Receipt
                 </a>
+                {emailEnabled() && (
+                  <form action={emailReceipt.bind(null, p.id)}>
+                    <button type="submit" className="underline">
+                      {p.emailed_at ? "Emailed ✓ (send again)" : "Email receipt"}
+                    </button>
+                  </form>
+                )}
                 {p.listing_id && (
                   <Link href={`/admin/listings/${p.listing_id}`} className="underline">
                     Room

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { CAMPUSES, ROOM_TYPES, type Campus, type RoomType, formatNaira, photoUrl } from "@/lib/options";
-import { setListingStatus } from "./actions";
+import { deleteTakenListings, setListingStatus } from "./actions";
+import ConfirmButton from "@/components/admin/confirm-button";
 import { offSiteReason } from "@/lib/listing-state";
 
 export const instant = false;
@@ -114,6 +115,17 @@ export default async function ListingsPage({ searchParams }: PageProps<"/admin/l
             Show all
           </Link>
         </p>
+      )}
+
+      {showTaken && listings.length > 0 && (
+        <form action={deleteTakenListings.bind(null, agentId)} className="mt-4">
+          <ConfirmButton
+            message={`Delete all ${listings.length} taken room${listings.length === 1 ? "" : "s"}${agentId ? " from this agent" : ""}, with their photos and videos? This can't be undone. Receipts are kept.`}
+            className="w-full rounded-md border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-700"
+          >
+            Delete all {listings.length} taken room{listings.length === 1 ? "" : "s"}
+          </ConfirmButton>
+        </form>
       )}
 
       {error && <p className="mt-6 text-sm text-red-600">Couldn&apos;t load listings: {error.message}</p>}

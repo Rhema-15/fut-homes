@@ -295,3 +295,24 @@ export async function deleteListing(id: string) {
   }
 
       
+
+// Deletes every taken room (or only one agent's) with its photos and video.
+// Receipts stay: payments keep a copy of the room's details.
+export async function deleteTakenListings(agentId: string | null) {
+  const supabase = await createClient();
+  let query = supabase.from("listings").select("id, video_path, listing_photos(path)").eq("status", "taken");
+  if (agentId) query = query.eq("agent_id", agentId);
+  const { data: rooms } = await query;
+  if (rooms?.length) {
+    const ids = rooms.map((r) => r.id as string);
+    const { error } = await supabase.from("listings").delete().in("id", ids);
+    if (!error) {
+      const photos = rooms.flatMap((r) => (r.listing_photos as { path: string }[]).map((p) => p.path));
+      const videos = rooms.map((r) => r.video_path as string | null).filter((v): v is string => !!v);
+      // Storage removes in batches, so big clear-outs don't time out.
+      for (let i = 0; i < photos.length; i += 100) await supabase.storage.from("photos").remove(photos.slice(i, i + 100));
+      if (videos.length) await supabase.storage.from("videos").remove(videos);
+    }
+  }
+  redirect(`/admin/listings?show=taken${agentId ? `&agent=${agentId}` : ""}`);
+}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { LOCATIONS, isLocation } from "@/lib/locations";
 import { BUDGETS, ROOM_TYPES, formatNaira } from "@/lib/options";
 import type { AreaSummary, Filters } from "@/lib/public-data";
+import Form from "next/form";
 import ThemedSelect from "./themed-select";
 
 // Pick a main location (GK, Dama...), then optionally a sub-area (Talba Road...).
@@ -28,7 +29,7 @@ export default function SearchForm({
   const showArea = location ? subAreas.length > 0 : area !== "";
 
   return (
-    <form action="/rooms" method="get" className="flex flex-col gap-3">
+    <Form action="/rooms" className="flex flex-col gap-3">
       <ThemedSelect
         name="where"
         label="Where?"
@@ -91,6 +92,6 @@ export default function SearchForm({
         </svg>
         {submitLabel}
       </button>
-    </form>
+    </Form>
   );
 }

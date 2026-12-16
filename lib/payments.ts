@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
 import { secretClient } from "@/lib/supabase/admin";
 import { ROOM_TYPES, listingCode, rentPeriodText, type RoomType } from "@/lib/options";
 import { placeLabel } from "@/lib/locations";
@@ -234,6 +235,13 @@ export async function finalizePayment(reference: string): Promise<Payment | null
   if (!updated) return getPayment(reference); // someone else finished it first
 
   const paid = updated as Payment;
+  // Email the receipt after the response, so the student isn't kept waiting.
+  after(async () => {
+    const { sendReceiptEmail } = await import("@/lib/email");
+    if (await sendReceiptEmail(paid)) {
+      await secretClient().from("payments").update({ emailed_at: new Date().toISOString() }).eq("id", paid.id);
+    }
+  });
   // A paid move-in takes the room off the market, so nobody else pays for
   // it. Shared rooms count down "roommates needed" and come down at 0
   // (if Rhema didn't set a number, they stay up).

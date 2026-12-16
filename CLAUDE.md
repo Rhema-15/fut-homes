@@ -69,3 +69,5 @@ Nothing ticked: no badge. 1 or 2: "Verified". 3: "Trusted agent". The badge shee
 
 - 2026-12-16: Admin listings has Available / Taken tabs (?show=taken); edit page shows "Payments for this room".
 - 2026-12-16: Shared rooms: listings.spaces_left ("Roommates needed", SQL 015_roommates_needed.sql). Room page shows "N roommates needed"; each paid move-in counts down, at 0 the room is marked taken; null = not counted (stays up). finalizePayment now logs receipt-number/update errors.
+- 2026-12-16: Admin Taken tab: "Delete all N taken rooms" (deleteTakenListings, removes photos/videos; receipts kept). Loading skeletons: loading.tsx for home, /rooms, /rooms/[id], pay, receipt, admin (components/public/skeletons.tsx); search form uses next/form so it navigates in-app. Receipt emails: lib/email.ts via Resend (RESEND_API_KEY, optional RECEIPTS_FROM, default receipts@fut-homes.name.ng), sent with PDF attached via after() when a payment is first marked paid; admin Payments has "Email receipt". Waiting on Rhema: Resend account + domain DNS + key. npm audit: next 16.4.0 has critical advisories (fixed after 16.4.4); upgrade pending Rhema's OK.
+
