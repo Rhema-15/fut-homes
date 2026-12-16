@@ -27,8 +27,10 @@ type Row = {
 };
 
 export default async function ListingsPage({ searchParams }: PageProps<"/admin/listings">) {
-  const { agent } = await searchParams;
+  const { agent, show } = await searchParams;
   const agentId = typeof agent === "string" && agent ? agent : null;
+  // Taken rooms live in their own tab so the main list stays short.
+  const showTaken = show === "taken";
   const supabase = await createClient();
   const BASE =
     "id, agent_id, title, room_type, campus, area, price, status, video_path, is_published, agents(name, is_active), listing_photos(path, position)";
@@ -49,7 +51,16 @@ export default async function ListingsPage({ searchParams }: PageProps<"/admin/l
     load(),
     supabase.from("agents").select("id, name").order("name"),
   ]);
-  const listings = (data ?? []) as unknown as Row[];
+  const all = (data ?? []) as unknown as Row[];
+  const takenCount = all.filter((l) => l.status === "taken").length;
+  const listings = all.filter((l) => (l.status === "taken") === showTaken);
+  const tabHref = (taken: boolean) => {
+    const q = new URLSearchParams();
+    if (agentId) q.set("agent", agentId);
+    if (taken) q.set("show", "taken");
+    const s = q.toString();
+    return `/admin/listings${s ? `?${s}` : ""}`;
+  };
   const agents = agentRows ?? [];
 
   return (
@@ -61,8 +72,24 @@ export default async function ListingsPage({ searchParams }: PageProps<"/admin/l
         </Link>
       </div>
 
+      <nav className="mt-4 flex gap-4 border-b border-neutral-200 text-sm">
+        <Link
+          href={tabHref(false)}
+          className={"-mb-px border-b-2 pb-2 " + (!showTaken ? "border-neutral-900 font-semibold" : "border-transparent text-neutral-600")}
+        >
+          Available ({all.length - takenCount})
+        </Link>
+        <Link
+          href={tabHref(true)}
+          className={"-mb-px border-b-2 pb-2 " + (showTaken ? "border-neutral-900 font-semibold" : "border-transparent text-neutral-600")}
+        >
+          Taken ({takenCount})
+        </Link>
+      </nav>
+
       {/* Pick an agent to see only their rooms (works without JavaScript). */}
       <form className="mt-4 flex gap-2">
+        {showTaken && <input type="hidden" name="show" value="taken" />}
         <select
           name="agent"
           defaultValue={agentId ?? ""}
@@ -91,7 +118,9 @@ export default async function ListingsPage({ searchParams }: PageProps<"/admin/l
 
       {error && <p className="mt-6 text-sm text-red-600">Couldn&apos;t load listings: {error.message}</p>}
       {!error && listings.length === 0 && (
-        <p className="mt-6 text-neutral-500">{agentId ? "No rooms from this agent yet." : "No listings yet."}</p>
+        <p className="mt-6 text-neutral-500">
+          {showTaken ? "No taken rooms." : agentId ? "No available rooms from this agent." : "No available rooms."}
+        </p>
       )}
 
       <ul className="mt-6 divide-y divide-neutral-200 rounded-lg border border-neutral-200">
