@@ -15,7 +15,9 @@ export async function POST(request: NextRequest) {
   } catch {
     return new NextResponse("Bad body", { status: 400 });
   }
-  if (event.event === "charge.success" && event.data?.reference) {
+  // "charge.success" (shown as Transactions → success in the dashboard).
+  // finalizePayment checks with Paystack itself, so any success event is safe.
+  if (/success/.test(event.event ?? "") && event.data?.reference) {
     await finalizePayment(event.data.reference).catch((e) => console.error("webhook", e));
   }
   return NextResponse.json({ ok: true });
