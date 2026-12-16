@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 
 export type SelectOption = { value: string; label: string; hint?: string };
 
-// A drop-down in the site's own style: one big tap target, then a bottom
-// sheet with large rows. Works with a plain form (a hidden input carries the value).
+// A drop-down in the site's own style: one big tap target, then a list that
+// opens right under the field (or above it, if there's no room below).
+// Works with a plain form (a hidden input carries the value).
 export default function ThemedSelect({
   name,
   label,
@@ -22,84 +23,110 @@ export default function ThemedSelect({
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [upward, setUpward] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const selectedRef = useRef<HTMLButtonElement>(null);
   const current = options.find((o) => o.value === value) ?? options[0];
 
+  function toggle() {
+    if (!open && buttonRef.current) {
+      const r = buttonRef.current.getBoundingClientRect();
+      const below = window.innerHeight - r.bottom;
+      setUpward(below < 260 && r.top > below);
+    }
+    setOpen((o) => !o);
+  }
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    const onOutside = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
     document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    selectedRef.current?.focus();
+    document.addEventListener("pointerdown", onOutside);
+    selectedRef.current?.focus({ preventScroll: true });
+    selectedRef.current?.scrollIntoView({ block: "nearest" });
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
+      document.removeEventListener("pointerdown", onOutside);
     };
   }, [open]);
 
   return (
-    <div className="flex flex-col gap-1">
+    <div ref={wrapRef} className="relative flex flex-col gap-1">
       <span className="text-[13px] font-bold">{label}</span>
       <input type="hidden" name={name} value={value} />
       <button
+        ref={buttonRef}
         type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
+        onClick={toggle}
+        aria-haspopup="listbox"
         aria-expanded={open}
-        className="flex min-h-12 w-full items-center justify-between gap-2 rounded-[12px] border-2 border-ink bg-white px-3 text-left text-[15px] font-semibold text-ink"
+        className={
+          "flex min-h-12 w-full items-center justify-between gap-2 rounded-[12px] border-2 border-ink bg-white px-3 text-left text-[15px] font-semibold text-ink " +
+          (open ? "outline-2 outline-offset-2 outline-brand-700" : "")
+        }
       >
         <span className="truncate">{current?.label}</span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className={"flex-none transition-transform " + (open ? "rotate-180" : "")}
+        >
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label={title}>
-          <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="absolute inset-0 bg-ink/50" />
-          <div className="relative mx-auto flex max-h-[80vh] w-full max-w-lg flex-col rounded-t-[22px] border-x-2 border-t-2 border-ink bg-white">
-            <div className="flex items-center justify-between gap-3 border-b-2 border-ink px-4 py-3">
-              <h2 className="text-lg font-extrabold text-ink">{title}</h2>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close"
-                className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink text-xl font-bold text-ink"
-              >
-                ×
-              </button>
-            </div>
-            <ul className="overflow-y-auto overscroll-contain pb-6">
-              {options.map((o) => {
-                const selected = o.value === value;
-                return (
-                  <li key={o.value}>
-                    <button
-                      type="button"
-                      ref={selected ? selectedRef : undefined}
-                      aria-pressed={selected}
-                      onClick={() => {
-                        onChange(o.value);
-                        setOpen(false);
-                      }}
-                      className={
-                        "flex min-h-14 w-full items-center justify-between gap-3 border-b border-brand-50 px-4 py-3 text-left text-base text-ink " +
-                        (selected ? "bg-brand-50 font-extrabold" : "font-semibold")
-                      }
-                    >
-                      <span>
-                        {o.label}
-                        {o.hint && <span className="ml-2 text-sm font-medium text-muted">{o.hint}</span>}
-                      </span>
-                      {selected && <span aria-hidden="true">✓</span>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
+        <ul
+          role="listbox"
+          aria-label={title}
+          className={
+            "absolute left-0 z-40 max-h-[min(320px,60vh)] w-full min-w-[200px] overflow-y-auto overscroll-contain rounded-[14px] border-2 border-ink bg-white py-1 shadow-sticker " +
+            (upward ? "bottom-[52px]" : "top-full mt-1.5")
+          }
+        >
+          {options.map((o) => {
+            const selected = o.value === value;
+            return (
+              <li key={o.value} role="option" aria-selected={selected}>
+                <button
+                  type="button"
+                  ref={selected ? selectedRef : undefined}
+                  onClick={() => {
+                    onChange(o.value);
+                    setOpen(false);
+                    buttonRef.current?.focus();
+                  }}
+                  className={
+                    "flex min-h-12 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-[15px] text-ink hover:bg-brand-50 focus-visible:bg-brand-50 focus-visible:outline-none " +
+                    (selected ? "bg-brand-50 font-extrabold" : "font-semibold")
+                  }
+                >
+                  <span>
+                    {o.label}
+                    {o.hint && <span className="ml-2 text-sm font-medium text-muted">{o.hint}</span>}
+                  </span>
+                  {selected && <span aria-hidden="true">✓</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

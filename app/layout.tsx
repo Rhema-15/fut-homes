@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     template: "%s · FUT Homes",
   },
   description:
-    "Find a room near Bosso or Gidan Kwano campus. Real videos, verified homes, and you pay only after you inspect.",
+    "Find a room near Bosso or Gidan Kwano campus. Real videos and rooms from verified agents.",
   openGraph: { siteName: "FUT Homes", locale: "en_NG", type: "website" },
 };
 

@@ -343,7 +343,7 @@ export async function makeShareCard(d: ShareCardData): Promise<Blob> {
   }
   ctx.fillStyle = C.onDarkMuted;
   ctx.font = f(500, 30);
-  ctx.fillText("Never pay before you inspect.", PAD, fy + 128);
+  ctx.fillText("Only pay through FUT Homes.", PAD, fy + 128);
 
   // Crop to the real height
   const out = document.createElement("canvas");

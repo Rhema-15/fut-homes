@@ -22,8 +22,8 @@ const STEPS = [
     body: "One tap opens a chat with FUT Homes, with the listing details already typed in.",
   },
   {
-    title: "Inspect, then pay",
-    body: "Only pay once you've seen the room and you're happy. Get a receipt.",
+    title: "Pay through FUT Homes",
+    body: "Pay FUT Homes, not the agent, and get a receipt for every payment.",
   },
 ];
 
@@ -32,7 +32,7 @@ const TIPS = [
   "Inspect in daylight and take a friend with you.",
   "Ask about every fee in the WhatsApp chat before you go, so nothing new appears on the day.",
   "Check water, light and the toilet during the inspection, not after.",
-  "When you pay, get a written receipt with the landlord's or agent's full name.",
+  "Only pay FUT Homes. Never send money straight to an agent or anyone who messages you.",
 ];
 
 export default function HowItWorksPage() {

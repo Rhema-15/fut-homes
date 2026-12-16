@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FUT_HOMES_WHATSAPP, whatsappLink } from "@/lib/contact";
 
 const REASONS = [
-  "Asked me to pay before inspecting",
+  "Asked me to pay them directly",
   "Room doesn't match the video",
   "Room was already taken",
   "Agent wasn't the person on the listing",

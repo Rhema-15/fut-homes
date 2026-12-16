@@ -80,7 +80,7 @@ export function shareData(l: ListingLike): { card: ShareCardData; caption: strin
     l.badge ? "Verified home on FUT Homes." : "On FUT Homes.",
     `${l.video_path ? "Watch the room video and book" : "See photos and book"} an inspection: https://${link}`,
     `Listing #${code}`,
-    "Never pay before you inspect.",
+    "Only pay through FUT Homes.",
   ]
     .filter(Boolean)
     .join("\n");

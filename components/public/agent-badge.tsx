@@ -66,7 +66,7 @@ export default function AgentBadge({ checks, listingCode }: Props) {
             ))}
           </ul>
           <p className="rounded-md bg-warning-50 p-3 text-sm text-ink">
-            <strong className="font-semibold text-warning">Still, never pay before you inspect.</strong> A badge shows the listing
+            <strong className="font-semibold text-warning">Still, only pay through FUT Homes.</strong> A badge shows the listing
             agent&apos;s track record, not that a deal is safe.
           </p>
           <div className="flex flex-col gap-1">

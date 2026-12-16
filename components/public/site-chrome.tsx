@@ -77,9 +77,9 @@ export function SafetyWarning() {
         <path d="M12 16h.01" />
       </svg>
       <div>
-        <p className="text-base leading-5 font-extrabold text-ink">Never pay before you inspect.</p>
+        <p className="text-base leading-5 font-extrabold text-ink">Only pay through FUT Homes.</p>
         <p className="mt-0.5 text-sm font-medium text-ink">
-          See the room, meet the agent. FUT Homes will never ask you for money.
+          Never send money straight to an agent or anyone who messages you. Something feels off? Tell us.
         </p>
       </div>
     </div>

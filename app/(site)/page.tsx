@@ -52,7 +52,7 @@ export default async function HomePage() {
             Find your room near FUT.
           </h1>
           <p className="mt-2 text-base leading-[22px] font-medium text-muted min-[820px]:text-lg">
-            Rooms from verified agents around Bosso and Gidan Kwano. Inspect before you pay.
+            Rooms from verified agents around Bosso and Gidan Kwano. Watch the video, book, move in.
           </p>
         </section>
 
@@ -141,7 +141,7 @@ export default async function HomePage() {
           {[
             { bg: "bg-sticker-yellow", text: "Search near your campus" },
             { bg: "bg-sticker-pink", text: "Watch the room video" },
-            { bg: "bg-sticker-mint", text: "Book on WhatsApp, inspect, then pay" },
+            { bg: "bg-sticker-mint", text: "Book on WhatsApp, pay through FUT Homes" },
           ].map((step, i) => (
             <li key={step.text} className={"flex flex-col gap-1.5 rounded-[16px] border-2 border-ink p-3 " + step.bg}>
               <span className="text-[22px] leading-6 font-extrabold">{i + 1}</span>

@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: PageProps<"/rooms/[id]">): Pr
   const listing = await getListing((await params).id);
   if (!listing) return { title: "Room not found" };
   const title = `${ROOM_TYPES[listing.room_type]}${placeLabel(listing) ? ` in ${placeLabel(listing)}` : ""}, ${formatNaira(listing.price)}${rentUnit(listing.rent_months, true)}`;
-  const description = `${listing.status === "taken" ? "Taken. " : ""}${listing.title}. On FUT Homes. Never pay before you inspect.`;
+  const description = `${listing.status === "taken" ? "Taken. " : ""}${listing.title}. On FUT Homes.`;
   return {
     title,
     description,
