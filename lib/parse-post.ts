@@ -13,6 +13,7 @@ export type ParsedPost = {
   price?: number;
   agentFee?: number;
   cautionFee?: number;
+  inspectionFee?: number;
   feesNote?: string;
   amenities: Amenity[];
   description?: string;
@@ -125,7 +126,7 @@ export function parsePost(
     const amounts = moneyIn(line.replace(PHONE, " "));
     const l = line.toLowerCase();
     if (/inspection/.test(l)) {
-      if (amounts[0]) notes.push(`Inspection fee ₦${amounts[0].toLocaleString("en-NG")}`);
+      if (amounts[0]) result.inspectionFee = amounts[0];
       continue;
     }
     if (/agen(?:t|cy)\s*(?:fee)?|commission/.test(l) && amounts[0]) {

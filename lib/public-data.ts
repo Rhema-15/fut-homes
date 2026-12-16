@@ -298,4 +298,10 @@ export async function listAreas(): Promise<AreaSummary[]> {
   return [...byArea.values()].sort((a, b) => b.count - a.count || a.area.localeCompare(b.area));
   }
 
-    
+// Inspection fee for the "Pay inspection fee" button (SQL 014). null if
+// there isn't one, or the SQL hasn't been run.
+export async function inspectionFee(id: string): Promise<number | null> {
+  const { data, error } = await publicClient().from("listings").select("inspection_fee").eq("id", id).maybeSingle();
+  if (error) return null;
+  return (data as { inspection_fee: number | null } | null)?.inspection_fee ?? null;
+}

@@ -54,6 +54,7 @@ export type ListingDefaults = {
   fees_note: string | null;
   agent_fee: number | null;
   caution_fee: number | null;
+  inspection_fee?: number | null;
   roommate_gender?: string | null;
   rent_months?: number | null;
   location?: string | null;
@@ -220,8 +221,9 @@ export default function ListingForm({
     }
     (f.elements.namedItem("agent_fee") as HTMLInputElement).value = p.agentFee ? p.agentFee.toLocaleString("en-NG") : "";
     (f.elements.namedItem("caution_fee") as HTMLInputElement).value = p.cautionFee ? p.cautionFee.toLocaleString("en-NG") : "";
+    (f.elements.namedItem("inspection_fee") as HTMLInputElement).value = p.inspectionFee ? p.inspectionFee.toLocaleString("en-NG") : "";
     (f.elements.namedItem("fees_note") as HTMLInputElement).value = p.feesNote ?? "";
-    if (p.agentFee || p.cautionFee || p.feesNote) got.push("fees");
+    if (p.agentFee || p.cautionFee || p.inspectionFee || p.feesNote) got.push("fees");
     f.querySelectorAll<HTMLInputElement>('input[name="amenities"]').forEach((box) => {
       box.checked = p.amenities.includes(box.value as never);
     });
@@ -463,6 +465,12 @@ export default function ListingForm({
           <input name="caution_fee" defaultValue={listing?.caution_fee ?? ""} inputMode="numeric" placeholder="10,000" className={input} />
         </label>
       </div>
+
+      <label className="flex flex-col gap-1 text-sm">
+        Inspection fee (₦, optional)
+        <input name="inspection_fee" defaultValue={listing?.inspection_fee ?? ""} inputMode="numeric" placeholder="3,000" className={input} />
+        <span className="text-xs text-neutral-500">Students can pay this on the room page. Leave empty for no inspection fee.</span>
+      </label>
 
       <label className="flex flex-col gap-1 text-sm">
         Other fees note (optional)

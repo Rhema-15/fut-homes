@@ -1,0 +1,116 @@
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { formatNaira } from "@/lib/options";
+import { type Payment, KIND_LABEL, receiptNumber } from "@/lib/payments";
+import { paidDate, phoneDisplay, roomLine } from "@/lib/receipt";
+import { setAgentPaid } from "./actions";
+
+export default async function PaymentsPage({ searchParams }: PageProps<"/admin/payments">) {
+  const show = (await searchParams).show === "all" ? "all" : "paid";
+  const supabase = await createClient();
+  let query = supabase.from("payments").select("*").order("created_at", { ascending: false }).limit(200);
+  if (show === "paid") query = query.eq("status", "paid");
+  const { data, error } = await query;
+
+  if (error) {
+    return (
+      <div className="flex flex-col gap-3">
+        <h1 className="text-2xl font-semibold">Payments</h1>
+        <p className="rounded-md bg-amber-50 p-3 text-sm">
+          Payments aren&apos;t set up in the database yet. Run <strong>supabase/migrations/014_payments.sql</strong> in Supabase
+          (SQL Editor → New query → paste → Run), then reload.
+        </p>
+      </div>
+    );
+  }
+
+  const payments = (data ?? []) as Payment[];
+  const paid = payments.filter((p) => p.status === "paid");
+  const owedToAgents = paid.filter((p) => p.kind === "move_in" && !p.agent_paid_at);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Payments</h1>
+        <div className="flex gap-3 text-sm">
+          <Link href="/admin/payments" className={show === "paid" ? "font-semibold" : "text-neutral-600 hover:underline"}>
+            Paid
+          </Link>
+          <Link href="/admin/payments?show=all" className={show === "all" ? "font-semibold" : "text-neutral-600 hover:underline"}>
+            All attempts
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        <div className="rounded-md border border-neutral-200 p-3">
+          <p className="text-neutral-600">Received (shown)</p>
+          <p className="text-xl font-semibold">{formatNaira(paid.reduce((s, p) => s + p.amount, 0))}</p>
+        </div>
+        <div className="rounded-md border border-neutral-200 p-3">
+          <p className="text-neutral-600">Move-ins not yet paid to agent</p>
+          <p className="text-xl font-semibold">{owedToAgents.length}</p>
+        </div>
+      </div>
+
+      {payments.length === 0 && <p className="text-neutral-600">No payments yet.</p>}
+
+      <ul className="flex flex-col gap-3">
+        {payments.map((p) => (
+          <li key={p.id} className="flex flex-col gap-1.5 rounded-md border border-neutral-200 p-3 text-sm">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-semibold">
+                {formatNaira(p.amount)} · {KIND_LABEL[p.kind]}
+              </span>
+              <span
+                className={
+                  "rounded px-2 py-0.5 text-xs font-semibold " +
+                  (p.status === "paid" ? "bg-green-100 text-green-800" : p.status === "failed" ? "bg-red-100 text-red-800" : "bg-neutral-100 text-neutral-700")
+                }
+              >
+                {p.status === "paid" ? receiptNumber(p.receipt_no) : p.status === "failed" ? "Failed" : "Not paid (abandoned or waiting)"}
+              </span>
+            </div>
+            <p>
+              {roomLine(p)} · Listing #{p.room_snapshot.code}
+              {p.room_snapshot.agent_name ? ` · Agent: ${p.room_snapshot.agent_name}` : ""}
+            </p>
+            <p className="text-neutral-600">
+              {p.student_name} ·{" "}
+              <a className="underline" href={`https://wa.me/${p.student_phone.startsWith("234") ? p.student_phone : "234" + p.student_phone.replace(/^0/, "")}`} target="_blank" rel="noopener noreferrer">
+                {phoneDisplay(p.student_phone)}
+              </a>{" "}
+              · {p.student_email}
+            </p>
+            <p className="text-neutral-500">{p.status === "paid" ? `Paid ${paidDate(p.paid_at)}` : `Started ${paidDate(p.created_at)}`}</p>
+            {p.status === "paid" && (
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <a href={`/receipt/${p.reference}`} target="_blank" rel="noopener noreferrer" className="underline">
+                  Receipt
+                </a>
+                {p.listing_id && (
+                  <Link href={`/admin/listings/${p.listing_id}`} className="underline">
+                    Room
+                  </Link>
+                )}
+                {p.kind === "move_in" && (
+                  <form action={setAgentPaid.bind(null, p.id, !p.agent_paid_at)} className="ml-auto">
+                    <button
+                      type="submit"
+                      className={
+                        "rounded-md px-3 py-1.5 text-xs font-semibold " +
+                        (p.agent_paid_at ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-900")
+                      }
+                    >
+                      {p.agent_paid_at ? `Agent paid ${paidDate(p.agent_paid_at).split(" at")[0]} (undo)` : "Mark agent paid"}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

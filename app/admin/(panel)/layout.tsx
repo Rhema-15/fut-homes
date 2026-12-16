@@ -26,6 +26,9 @@ export default async function AdminPanelLayout({ children }: LayoutProps<"/admin
             <Link href="/admin/listings" className="hover:underline">
               Listings
             </Link>
+            <Link href="/admin/payments" className="hover:underline">
+              Payments
+            </Link>
             <Link href="/admin/import" className="hover:underline">
               Import
             </Link>

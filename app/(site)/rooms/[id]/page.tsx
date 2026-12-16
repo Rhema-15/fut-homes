@@ -27,6 +27,8 @@ import { AMENITIES } from "@/lib/amenities";
 import { shareData, shortLink } from "@/lib/share";
 import { badgeLevel } from "@/lib/agent-checks";
 import { FUT_HOMES_WHATSAPP, whatsappLink } from "@/lib/contact";
+import { paymentsEnabled } from "@/lib/payments";
+import { inspectionFee } from "@/lib/public-data";
 
 export const instant = false;
 
@@ -142,6 +144,9 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
   const code = listingCode(listing.id);
   const similar = taken ? await similarListings(listing) : [];
   const more = taken ? null : await moreNearby(listing);
+  const canPay = !taken && paymentsEnabled();
+  const inspection = canPay ? await inspectionFee(listing.id) : null;
+  const moveInTotal = listing.price + (listing.agent_fee ?? 0) + (listing.caution_fee ?? 0);
   const moreHref = more?.area && !more.label.includes(" near ")
     ? `/rooms?where=${encodeURIComponent("area:" + more.area)}`
     : `/rooms?where=${listing.campus}`;
@@ -245,6 +250,25 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
           <h2 className="text-[20px] leading-6 font-extrabold tracking-[-0.02em]">About this room</h2>
           {listing.description && <p className="whitespace-pre-line font-medium text-slate">{listing.description}</p>}
           <Fees listing={listing} />
+          {canPay && (
+            <div className="flex flex-col gap-2">
+              <Link
+                href={`/pay/${listing.id}?for=move_in`}
+                className="sticker flex min-h-[52px] items-center justify-center rounded-md bg-brand-700 px-4 text-center text-[16px] font-extrabold text-white"
+              >
+                Pay {formatNaira(moveInTotal)} to secure this room
+              </Link>
+              {inspection ? (
+                <Link
+                  href={`/pay/${listing.id}?for=inspection`}
+                  className="flex min-h-12 items-center justify-center rounded-md border-2 border-ink bg-white px-4 text-center text-[15px] font-extrabold text-ink"
+                >
+                  Pay inspection fee ({formatNaira(inspection)})
+                </Link>
+              ) : null}
+              <p className="text-center text-xs font-medium text-muted">Paid to FUT Homes through Paystack. Instant receipt.</p>
+            </div>
+          )}
         </section>
       )}
 

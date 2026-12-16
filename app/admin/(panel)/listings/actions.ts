@@ -33,6 +33,7 @@ function parse(formData: FormData): Parsed {
   const feesNote = text(formData, "fees_note");
   const agentFeeDigits = text(formData, "agent_fee").replace(/\D/g, "");
   const cautionFeeDigits = text(formData, "caution_fee").replace(/\D/g, "");
+  const inspectionFeeDigits = text(formData, "inspection_fee").replace(/\D/g, "");
   const amenities = cleanAmenities(formData.getAll("amenities"));
   const description = text(formData, "description");
   const photos = pathList(formData, "photos");
@@ -66,6 +67,7 @@ function parse(formData: FormData): Parsed {
       fees_note: feesNote || null,
       agent_fee: agentFeeDigits ? Number(agentFeeDigits) : null,
       caution_fee: cautionFeeDigits ? Number(cautionFeeDigits) : null,
+      inspection_fee: inspectionFeeDigits ? Number(inspectionFeeDigits) : null,
       rent_months: rentMonthsNum >= 1 && rentMonthsNum < 12 ? Math.round(rentMonthsNum) : null,
       roommate_gender: roomType === "shared" && ["female", "male", "any"].includes(roommateGender) ? roommateGender : null,
       amenities,
@@ -79,7 +81,7 @@ function parse(formData: FormData): Parsed {
 }
 
 // Before SQL 007 is run these columns don't exist yet: save without them.
-const NEW_FIELDS = ["amenities", "agent_fee", "caution_fee", "admin_note", "roommate_gender", "rent_months", "location"];
+const NEW_FIELDS = ["amenities", "agent_fee", "caution_fee", "admin_note", "roommate_gender", "rent_months", "location", "inspection_fee"];
 function missingColumn(error: { code?: string; message: string } | null) {
   return !!error && (error.code === "42703" || error.code === "PGRST204");
 }
