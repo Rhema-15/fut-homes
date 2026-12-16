@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { KIND_LABEL, type PaymentKind, receiptNumber } from "@/lib/payments";
+import { paidDate, phoneDisplay } from "@/lib/receipt";
 import { notFound } from "next/navigation";
 import ConfirmButton from "@/components/admin/confirm-button";
 import ShareRoom from "@/components/public/share-room";
 import { shareData } from "@/lib/share";
 import { type AgentChecks, badgeLevel } from "@/lib/agent-checks";
 import { createClient } from "@/lib/supabase/server";
-import { confirmedAgo, listingCode } from "@/lib/options";
+import { confirmedAgo, formatNaira, listingCode } from "@/lib/options";
 import { confirmListing, deleteListing, setListingPublished, setListingStatus, updateListing } from "../actions";
 import ListingForm from "../listing-form";
 import { knownAreas } from "@/lib/admin-areas";
@@ -53,6 +55,13 @@ export default async function EditListingPage({ params, searchParams }: PageProp
     loadExtras(supabase, id),
   ]);
   if (!listing) notFound();
+  // Paid payments for this room (empty if SQL 014 isn't run).
+  const { data: roomPayments } = await supabase
+    .from("payments")
+    .select("reference, kind, amount, student_name, student_phone, receipt_no, paid_at, agent_paid_at")
+    .eq("listing_id", id)
+    .eq("status", "paid")
+    .order("paid_at", { ascending: false });
   const areas = await knownAreas();
 
   const photos = [...(listing.listing_photos as { path: string; position: number }[])]
@@ -73,6 +82,31 @@ export default async function EditListingPage({ params, searchParams }: PageProp
           View on site
         </Link>
       </p>
+
+      {roomPayments && roomPayments.length > 0 && (
+        <section className="mt-4 rounded-md border border-green-200 bg-green-50 p-3 text-sm">
+          <p className="font-semibold">Payments for this room ({roomPayments.length})</p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {roomPayments.map((p) => (
+              <li key={p.reference} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span>
+                  {formatNaira(p.amount)} · {KIND_LABEL[p.kind as PaymentKind]} · {p.student_name} ({phoneDisplay(p.student_phone)})
+                  <span className="block text-xs text-neutral-600">
+                    {receiptNumber(p.receipt_no)} · {paidDate(p.paid_at)}
+                    {p.kind === "move_in" ? (p.agent_paid_at ? " · agent paid" : " · agent not paid yet") : ""}
+                  </span>
+                </span>
+                <a href={`/receipt/${p.reference}`} target="_blank" rel="noopener noreferrer" className="underline">
+                  Receipt
+                </a>
+              </li>
+            ))}
+          </ul>
+          <Link href="/admin/payments" className="mt-2 inline-block text-xs underline">
+            All payments
+          </Link>
+        </section>
+      )}
 
       {!taken && listing.confirmed_at && (
         <p className="mt-4 text-sm text-neutral-600">{confirmedAgo(listing.confirmed_at)}</p>
