@@ -66,7 +66,7 @@ function parse(formData: FormData): Parsed {
       fees_note: feesNote || null,
       agent_fee: agentFeeDigits ? Number(agentFeeDigits) : null,
       caution_fee: cautionFeeDigits ? Number(cautionFeeDigits) : null,
-            rent_months: rentMonthsNum >= 1 && rentMonthsNum < 12 ? Math.round(rentMonthsNum) : null,
+      rent_months: rentMonthsNum >= 1 && rentMonthsNum < 12 ? Math.round(rentMonthsNum) : null,
       roommate_gender: roomType === "shared" && ["female", "male", "any"].includes(roommateGender) ? roommateGender : null,
       amenities,
       description: description || null,
@@ -92,6 +92,38 @@ const SQL_008 =
 
 function withoutNewFields(fields: Parsed & { fields: object }) {
   return Object.fromEntries(Object.entries(fields.fields).filter(([k]) => !NEW_FIELDS.includes(k)));
+}
+
+// Which column the database said it doesn't have, e.g.
+// PGRST204: "Could not find the 'location' column of 'listings' in the schema cache"
+// 42703:    'column "location" of relation "listings" does not exist'
+function missingColumnName(error: { code?: string; message: string } | null): string | null {
+  if (!missingColumn(error)) return null;
+  const m = error!.message.match(/'([a-z_]+)' column/) ?? error!.message.match(/column "?(?:[a-z_]+\.)?([a-z_]+)"?/);
+  return m?.[1] ?? null;
+}
+
+// Save, and if the database is missing one of the newer columns, drop only
+// that column and try again. (It used to drop ALL newer columns at once, so a
+// missing "location" column silently threw away amenities and fees too.)
+async function saveWithFallback<T extends { error: { code?: string; message: string } | null }>(
+  parsed: Parsed & { fields: object },
+  run: (fields: Record<string, unknown>) => PromiseLike<T>,
+): Promise<T> {
+  let fields: Record<string, unknown> = { ...parsed.fields };
+  let result = await run(fields);
+  for (let i = 0; i < NEW_FIELDS.length && missingColumn(result.error); i++) {
+    const col = missingColumnName(result.error);
+    if (col && NEW_FIELDS.includes(col) && col in fields) {
+      console.warn(`listings.${col} is missing in the database; saved without it. Run the SQL that adds it.`);
+      delete fields[col];
+    } else {
+      fields = withoutNewFields(parsed);
+      return run(fields);
+    }
+    result = await run(fields);
+  }
+  return result;
 }
 
 export async function createListing(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -132,10 +164,9 @@ export async function createListing(_prev: FormState, formData: FormData): Promi
     }
   }
 
-  let { data: listing, error } = await supabase.from("listings").insert(parsed.fields).select("id").single();
-  if (missingColumn(error)) {
-    ({ data: listing, error } = await supabase.from("listings").insert(withoutNewFields(parsed)).select("id").single());
-  }
+  const { data: listing, error } = await saveWithFallback(parsed, (fields) =>
+    supabase.from("listings").insert(fields).select("id").single(),
+  );
   if (needsSql008(error)) return { error: SQL_008 };
   if (error || !listing) return { error: saveError("listing", error?.message ?? "unknown error") };
 
@@ -169,8 +200,7 @@ export async function updateListing(id: string, _prev: FormState, formData: Form
     .eq("id", id)
     .single();
 
-  let { error } = await supabase.from("listings").update(parsed.fields).eq("id", id);
-  if (missingColumn(error)) ({ error } = await supabase.from("listings").update(withoutNewFields(parsed)).eq("id", id));
+  const { error } = await saveWithFallback(parsed, (fields) => supabase.from("listings").update(fields).eq("id", id));
   if (needsSql008(error)) return { error: SQL_008 };
   if (error) return { error: saveError("listing", error.message) };
 

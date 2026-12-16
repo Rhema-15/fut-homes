@@ -24,8 +24,25 @@ export default async function HomePage() {
       return [] as AreaSummary[];
     }),
   ]);
-  const newestCover = rooms[0]?.photos[0] ?? null;
-  const roommateCover = rooms.find((r) => r.room_type === "shared")?.photos[0] ?? null;
+  // Browse row: no photo twice. "New today" is a sticker (its photo would
+  // repeat the first room below). Bosso and GK have their own circles, so
+  // areas with those names are skipped.
+  const usedCovers = new Set<string>(rooms[0]?.photos[0] ? [rooms[0].photos[0]] : []);
+  const CAMPUS_NAMES = ["bosso", "gk", "gidan kwano", "gidan kwano (gk)"];
+  const browseAreas = areas
+    .filter((a) => !CAMPUS_NAMES.includes(a.area.trim().toLowerCase()))
+    .slice(0, 8)
+    .map((a) => {
+      const cover = a.cover && !usedCovers.has(a.cover) ? a.cover : null;
+      if (cover) usedCovers.add(cover);
+      return { ...a, cover };
+    });
+  const roommateCover =
+    rooms
+      .filter((r) => r.room_type === "shared")
+      .map((r) => r.photos[0])
+      .find((p) => p && !usedCovers.has(p)) ?? null;
+  const hasRoommates = rooms.some((r) => r.room_type === "shared");
 
   return (
     <div className="mx-auto w-full max-w-5xl">
@@ -49,20 +66,21 @@ export default async function HomePage() {
           Browse
         </h2>
         <ul className="no-scrollbar flex gap-3.5 overflow-x-auto px-[18px] pt-2.5 pb-1">
-          <BrowseCircle href="/rooms?sort=new" label="New today" photo={newestCover} ring={RINGS[0]} />
-          {areas.slice(0, 8).map((a, i) => (
+          <BrowseCircle href="/rooms?sort=new" label="New today" photo={null} ring={RINGS[0]} text="New" />
+          {browseAreas.map((a, i) => (
             <BrowseCircle
               key={a.area}
               href={`/rooms?where=${encodeURIComponent(`area:${a.area}`)}`}
               label={a.area}
               photo={a.cover}
               ring={RINGS[(i + 1) % RINGS.length]}
+              text={a.area.slice(0, 6)}
             />
           ))}
           <BrowseCircle href="/rooms?where=bosso" label="Near Bosso" photo={null} ring={RINGS[2]} text="Bosso" />
           <BrowseCircle href="/rooms?where=gidan_kwano" label="Near GK" photo={null} ring={RINGS[1]} text="GK" />
-          {roommateCover && (
-            <BrowseCircle href="/rooms?type=shared" label="Roommates" photo={roommateCover} ring={RINGS[3]} />
+          {hasRoommates && (
+            <BrowseCircle href="/rooms?type=shared" label="Roommates" photo={roommateCover} ring={RINGS[3]} text="2+" />
           )}
           <BrowseCircle href="/rooms?max=250000" label="Under" photo={null} ring="" text={formatNaira(250000).replace(",000", "k")} dashed />
         </ul>
