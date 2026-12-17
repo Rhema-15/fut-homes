@@ -237,8 +237,9 @@ export async function finalizePayment(reference: string): Promise<Payment | null
   const paid = updated as Payment;
   // Email the receipt after the response, so the student isn't kept waiting.
   after(async () => {
-    const { sendReceiptEmail } = await import("@/lib/email");
-    if (await sendReceiptEmail(paid)) {
+    const { sendReceiptEmail, sendAdminPaymentAlert } = await import("@/lib/email");
+    const [sent] = await Promise.all([sendReceiptEmail(paid), sendAdminPaymentAlert(paid)]);
+    if (sent) {
       await secretClient().from("payments").update({ emailed_at: new Date().toISOString() }).eq("id", paid.id);
     }
   });

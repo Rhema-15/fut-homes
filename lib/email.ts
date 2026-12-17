@@ -74,3 +74,47 @@ export async function sendReceiptEmail(p: Payment): Promise<boolean> {
     return false;
   }
 }
+
+// Tells FUT Homes about a new payment, so Rhema can contact the student and
+// arrange the agent. Env: ADMIN_EMAIL (default futmxhomes@gmail.com).
+export async function sendAdminPaymentAlert(p: Payment): Promise<boolean> {
+  if (!emailEnabled() || p.status !== "paid") return false;
+  const to = process.env.ADMIN_EMAIL || "futmxhomes@gmail.com";
+  const no = receiptNumber(p.receipt_no);
+  const phone = p.student_phone.startsWith("234") ? p.student_phone : "234" + p.student_phone.replace(/^0/, "");
+  const row = (k: string, v: string) =>
+    `<tr><td style="padding:4px 12px 4px 0;color:#4b3f6b;vertical-align:top">${k}</td><td style="padding:4px 0;color:#160b33;font-weight:700">${v}</td></tr>`;
+  const html = `<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;background:#f3eeff;padding:20px">
+<div style="max-width:520px;margin:auto;background:#fff;border:2px solid #160b33;border-radius:16px;padding:20px">
+<p style="margin:0 0 4px;font-size:20px;font-weight:800;color:#160b33">💰 ${formatNaira(p.amount)} received</p>
+<p style="margin:0 0 14px;color:#4b3f6b">${KIND_LABEL[p.kind]} · ${no}</p>
+<table role="presentation" style="font-size:14px">
+${row("Student", esc(p.student_name))}
+${row("WhatsApp", `<a href="https://wa.me/${phone}" style="color:#5b2be0">+${phone}</a>`)}
+${row("Email", esc(p.student_email))}
+${row("Room", `${esc(roomLine(p))} · #${p.room_snapshot.code}`)}
+${row("Agent", esc(p.room_snapshot.agent_name ?? "—"))}
+${row("Paid", esc(paidDate(p.paid_at)))}
+</table>
+<p style="margin:18px 0 0"><a href="https://wa.me/${phone}" style="display:inline-block;background:#1f8a4c;color:#fff;text-decoration:none;font-weight:800;padding:10px 16px;border-radius:10px">Message student</a>
+&nbsp;<a href="https://${SITE}/admin/payments" style="display:inline-block;background:#5b2be0;color:#fff;text-decoration:none;font-weight:800;padding:10px 16px;border-radius:10px">Open Payments</a></p>
+</div></body></html>`;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: process.env.RECEIPTS_FROM || `FUT Homes <receipts@${SITE}>`,
+        to: [to],
+        reply_to: p.student_email,
+        subject: `💰 ${formatNaira(p.amount)} paid: ${KIND_LABEL[p.kind]}, #${p.room_snapshot.code} (${p.student_name})`,
+        html,
+      }),
+    });
+    if (!res.ok) console.error("Resend admin alert:", res.status, await res.text());
+    return res.ok;
+  } catch (e) {
+    console.error("Admin alert failed", e);
+    return false;
+  }
+}
