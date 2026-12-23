@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logout } from "../actions";
@@ -7,10 +8,24 @@ import { logout } from "../actions";
 export const instant = false;
 
 export default async function AdminPanelLayout({ children }: LayoutProps<"/admin">) {
+  await connection();
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   // Second lock, in case the proxy is ever skipped.
   if (!data.user) redirect("/admin/login");
+  // Being logged in is not enough: only users in the admins table
+  // (public.is_admin(), migration 001) may see the panel. If the check
+  // itself errors, let RLS remain the backstop rather than locking
+  // Rhema out over a transient failure.
+  const { data: isAdmin, error: adminError } = await supabase.rpc("is_admin");
+  if (adminError) {
+    console.error("admin is_admin check failed", adminError);
+  } else if (isAdmin !== true) {
+    // Sign out first, or the proxy would bounce a logged-in user from
+    // /admin/login straight back to /admin in a loop.
+    await supabase.auth.signOut();
+    redirect("/admin/login");
+  }
 
   return (
     <div className="flex flex-1 flex-col">
