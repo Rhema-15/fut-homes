@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { secretClient } from "@/lib/supabase/admin";
 import { currentAdmin } from "@/lib/admin-role";
 
-export type TeamResult = { error: string | null; done: string | null };
+type TeamResult = { error: string | null; done: string | null };
 
 // Owner only: invite a sub-admin (listings/agents/photos, no payments).
 // Supabase emails them a set-password link; revoking deletes their
@@ -16,7 +16,7 @@ export async function inviteSub(_prev: TeamResult, formData: FormData): Promise<
   const label = String(formData.get("label") ?? "").trim().slice(0, 60) || null;
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Enter a valid email.", done: null };
 
-  const admin = createAdminClient();
+  const admin = secretClient();
   const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
     redirectTo: "https://www.fut-homes.name.ng/admin/login",
   });

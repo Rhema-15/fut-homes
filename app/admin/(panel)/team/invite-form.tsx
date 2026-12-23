@@ -1,7 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { type TeamResult, inviteSub } from "./actions";
+import { inviteSub } from "./actions";
+
+type TeamResult = { error: string | null; done: string | null };
 
 export default function InviteForm() {
   const [state, action, pending] = useActionState<TeamResult, FormData>(inviteSub, { error: null, done: null });
