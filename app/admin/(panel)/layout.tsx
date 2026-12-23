@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import AdminNav from "@/components/admin/admin-nav";
+import { currentAdmin } from "@/lib/admin-role";
 import { logout } from "../actions";
 
 // Admin pages read the login cookie, so they render per request.
@@ -35,7 +36,7 @@ export default async function AdminPanelLayout({ children }: LayoutProps<"/admin
           <Link href="/admin" className="font-semibold">
             FUT Homes admin
           </Link>
-          <AdminNav />
+          <AdminNav role={(await currentAdmin()).role} />
           <form action={logout} className="ml-auto">
             <button type="submit" className="text-sm text-neutral-600 hover:underline">
               Log out

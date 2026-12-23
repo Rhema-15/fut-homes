@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
+import { currentAdmin } from "@/lib/admin-role";
 import { createClient } from "@/lib/supabase/server";
 import { formatNaira } from "@/lib/options";
 import { type Payment, KIND_LABEL, receiptNumber } from "@/lib/payments";
@@ -9,6 +11,7 @@ import { emailEnabled } from "@/lib/email";
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/admin/payments">) {
   await connection();
+  if ((await currentAdmin()).role !== "owner") redirect("/admin");
   const params = await searchParams;
   const show = params.show === "all" ? "all" : "paid";
   const q = (typeof params.q === "string" ? params.q : "").trim().toLowerCase().slice(0, 80);

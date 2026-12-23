@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import NeedsChecking from "@/components/admin/needs-checking";
+import { currentAdmin } from "@/lib/admin-role";
 
 export const instant = false;
 
@@ -36,15 +37,20 @@ export default async function AdminPage() {
   const paidToday = (paidPayments.data ?? []).filter(
     (p) => "created_at" in p && new Date(p.created_at as string) >= todayStart,
   );
+  const isOwner = (await currentAdmin()).role === "owner";
   const stats = [
     { label: "Available rooms", value: available.count ?? 0 },
     { label: "Listings", value: listings.count ?? 0 },
     { label: "Agents", value: agents.count ?? 0 },
-    { label: "Received (all time)", value: `₦${received.toLocaleString("en-NG")}` },
-    {
-      label: "Paid today",
-      value: `${paidToday.length} · ₦${paidToday.reduce((s, p) => s + (p.amount ?? 0), 0).toLocaleString("en-NG")}`,
-    },
+    ...(isOwner
+      ? [
+          { label: "Received (all time)", value: `₦${received.toLocaleString("en-NG")}` },
+          {
+            label: "Paid today",
+            value: `${paidToday.length} · ₦${paidToday.reduce((s, p) => s + (p.amount ?? 0), 0).toLocaleString("en-NG")}`,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -52,7 +58,7 @@ export default async function AdminPage() {
       <h1 className="text-2xl font-semibold">Dashboard</h1>
       <p className="mt-1 text-sm text-neutral-500">Logged in as {userData.user?.email}</p>
 
-      {(refundFlags.count ?? 0) > 0 && (
+      {isOwner && (refundFlags.count ?? 0) > 0 && (
         <Link
           href="/admin/payments"
           className="mt-6 block rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800"

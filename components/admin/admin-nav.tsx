@@ -15,16 +15,19 @@ const PRIMARY = [
 const MORE = [
   { href: "/admin/import", label: "Import from chat" },
   { href: "/admin/availability", label: "Availability check" },
-  { href: "/admin/logins", label: "Agent logins" },
+  { href: "/admin/logins", label: "Agent logins", ownerOnly: true },
+  { href: "/admin/team", label: "Team & access", ownerOnly: true },
   { href: "/refunds", label: "Refund policy" },
 ];
 
-export default function AdminNav() {
+export default function AdminNav({ role = "owner" }: { role?: "owner" | "sub" }) {
   const pathname = usePathname();
+  const primary = PRIMARY.filter((i) => role === "owner" || i.href !== "/admin/payments");
+  const more = MORE.filter((i) => role === "owner" || !("ownerOnly" in i && i.ownerOnly));
   const [open, setOpen] = useState(false);
   const isActive = (href: string) =>
     href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
-  const moreActive = MORE.some((m) => isActive(m.href));
+  const moreActive = more.some((m) => isActive(m.href));
 
   const linkCls = (active: boolean) =>
     `flex min-h-11 flex-1 items-center justify-center rounded-full px-3 text-sm ${
@@ -34,7 +37,7 @@ export default function AdminNav() {
   return (
     <>
       <nav className="hidden items-center gap-1 sm:flex" aria-label="Admin">
-        {PRIMARY.map((item) => (
+        {primary.map((item) => (
           <Link key={item.href} href={item.href} className={linkCls(isActive(item.href))}>
             {item.label}
           </Link>
@@ -45,7 +48,7 @@ export default function AdminNav() {
           </button>
           {open && (
             <div className="absolute right-0 z-30 mt-1 flex w-52 flex-col rounded-lg border border-neutral-200 bg-white p-1 shadow-lg">
-              {MORE.map((item) => (
+              {more.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -66,7 +69,7 @@ export default function AdminNav() {
       >
         {open && (
           <div className="flex flex-col border-b border-neutral-200 p-2">
-            {MORE.map((item) => (
+            {more.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -79,7 +82,7 @@ export default function AdminNav() {
           </div>
         )}
         <div className="flex gap-1 p-2">
-          {PRIMARY.map((item) => (
+          {primary.map((item) => (
             <Link key={item.href} href={item.href} className={linkCls(isActive(item.href))}>
               {item.label}
             </Link>
