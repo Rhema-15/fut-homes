@@ -36,10 +36,10 @@ export default function PayForm({ listingId, kind, totalText }: { listingId: str
         disabled={pending}
         className="sticker flex h-[52px] items-center justify-center rounded-md bg-brand-700 px-4 text-[16px] font-extrabold text-white disabled:opacity-70"
       >
-        {pending ? "Opening Paystack…" : `Pay ${totalText}`}
+        {pending ? "Getting your transfer account…" : `Pay ${totalText} by transfer`}
       </button>
       <p className="text-center text-xs font-medium text-muted">
-        You&apos;ll pay on Paystack by card, bank transfer or USSD. You get a receipt straight after.
+        Next, we&apos;ll give you an account number to transfer to from your bank app. Your receipt comes straight after the money lands.
       </p>
     </form>
   );
