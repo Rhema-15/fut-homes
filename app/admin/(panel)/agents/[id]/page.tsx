@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ConfirmButton from "@/components/admin/confirm-button";
@@ -11,6 +12,7 @@ export const instant = false;
 export const metadata: Metadata = { title: "Edit agent · FUT Homes admin", robots: { index: false } };
 
 export default async function EditAgentPage({ params }: PageProps<"/admin/agents/[id]">) {
+  await connection();
   const { id } = await params;
   const supabase = await createClient();
   const { data: agent } = await supabase
