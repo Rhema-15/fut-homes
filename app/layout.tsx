@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   },
   description:
     "Find a room near Bosso or Gidan Kwano campus. Real videos and rooms from verified agents.",
-  openGraph: { siteName: "FUT Homes", locale: "en_NG", type: "website" },
+  openGraph: { siteName: "FUT Homes", locale: "en_NG", type: "website", images: ["/icon.png"] },
 };
 
 export const viewport: Viewport = {
