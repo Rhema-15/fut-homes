@@ -48,6 +48,9 @@ export function SiteFooter() {
           <Link href="/report" className="underline-offset-4 hover:underline">
             Report a problem
           </Link>
+          <Link href="/refunds" className="underline-offset-4 hover:underline">
+            Refund policy
+          </Link>
         </nav>
         <p className="text-xs leading-4 text-on-dark-muted">
           FUT Homes is independent and not affiliated with the Federal University of Technology, Minna.

@@ -41,6 +41,13 @@ export default function PayForm({ listingId, kind, totalText }: { listingId: str
       <p className="text-center text-xs font-medium text-muted">
         Next, we&apos;ll give you an account number to transfer to from your bank app. Your receipt comes straight after the money lands.
       </p>
+      <p className="text-center text-xs font-medium text-muted">
+        By paying, you agree to our{" "}
+        <a href="/refunds" className="font-bold text-brand-700 underline underline-offset-2">
+          refund policy
+        </a>
+        .
+      </p>
     </form>
   );
 }
