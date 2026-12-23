@@ -192,21 +192,20 @@ export async function searchListings(filters: Filters, limit = 60): Promise<Publ
     withFallback<Row[]>((select, hasConfirmed) => {
       let query = publicClient().from("listings").select(select).eq("agents.is_active", true);
       if (filters.location && isLocation(filters.location)) {
-        // Older listings often have no location tag, only area text and
-        // nearest campus. Match any of the three so search doesn't come
-        // back empty for rooms that clearly belong there.
+        // Location only. Nearest campus must NOT influence search: a room
+        // in Dama is near GK campus, but it is a Dama room, not a GK room.
+        // Older listings may lack the location tag; then their area text
+        // (which is location information) stands in for it.
         const loc = filters.location;
         const label = LOCATIONS[loc].label.replace(/[%_,()]/g, "");
-        const campus = loc === "bosso" ? "bosso" : "gidan_kwano";
         if (!useLocation) {
-          // Before SQL 011 is run there is no location column.
-          query = loc === "gk" || loc === "bosso" ? query.eq("campus", campus) : query.ilike("area", `%${label}%`);
+          query = query.ilike("area", `%${label}%`);
         } else if (loc === "gk") {
-          query = query.or(`location.eq.gk,and(location.is.null,campus.eq.gidan_kwano)`);
-        } else if (loc === "bosso") {
-          query = query.or(`location.eq.bosso,and(location.is.null,campus.eq.bosso),area.ilike.%bosso%`);
+          query = query.or(
+            "location.eq.gk,and(location.is.null,or(area.ilike.%talba%,area.ilike.%kff%,area.ilike.%front of school%,area.ilike.%gidan kwano%))",
+          );
         } else {
-          query = query.or(`location.eq.${loc},area.ilike.%${label}%`);
+          query = query.or(`location.eq.${loc},and(location.is.null,area.ilike.%${label}%)`);
         }
       }
       if (filters.campus) query = query.eq("campus", filters.campus);
