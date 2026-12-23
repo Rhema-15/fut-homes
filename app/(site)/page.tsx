@@ -66,7 +66,7 @@ export default async function HomePage() {
           Browse
         </h2>
         <ul className="no-scrollbar flex gap-3.5 overflow-x-auto px-[18px] pt-2.5 pb-1">
-          <BrowseCircle href="/rooms?sort=new" label="New today" photo={null} ring={RINGS[0]} text="New" />
+          <BrowseCircle href="/rooms?sort=new&fresh=1" label="New today" photo={null} ring={RINGS[0]} text="New" />
           {browseAreas.map((a, i) => (
             <BrowseCircle
               key={a.area}

@@ -131,11 +131,23 @@ function EmptyState({ filters }: { filters: Filters }) {
       <span className="flex h-22 w-22 items-center justify-center rounded-full border-2 border-ink bg-sticker-yellow text-ink">
         <Icon name="search-x" size={40} strokeWidth={1.8} />
       </span>
-      <h2 className="text-[24px] leading-7 font-extrabold tracking-[-0.03em]">No rooms match that yet.</h2>
+      <h2 className="text-[24px] leading-7 font-extrabold tracking-[-0.03em]">
+        {filters.fresh ? "No new rooms today yet." : "No rooms match that yet."}
+      </h2>
       <p className="max-w-[300px] text-muted">
-        Try a wider area or a higher budget. New rooms come in every week. No wahala.
+        {filters.fresh
+          ? "Rooms uploaded in the last 24 hours show here. Check the latest rooms instead."
+          : "Try a wider area or a higher budget. New rooms come in every week. No wahala."}
       </p>
       <div className="mt-2 flex w-full max-w-sm flex-col gap-3">
+        {filters.fresh && (
+          <Link
+            href="/rooms?sort=new"
+            className="sticker flex h-12 items-center justify-center rounded-md bg-brand-700 font-extrabold text-white"
+          >
+            See latest rooms
+          </Link>
+        )}
         {nextBudget ? (
           <Link
             href={`/rooms${filtersToQuery({ ...filters, max: nextBudget })}`}

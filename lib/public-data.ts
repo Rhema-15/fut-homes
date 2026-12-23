@@ -143,6 +143,8 @@ export type Filters = {
   type: RoomType | null;
   max: number | null;
   sort: Sort;
+  // "New today": only rooms uploaded in the last 24 hours.
+  fresh?: boolean;
 };
 
 export function readFilters(params: Record<string, string | string[] | undefined>): Filters {
@@ -167,6 +169,7 @@ export function readFilters(params: Record<string, string | string[] | undefined
     type: isOneOf(ROOM_TYPES, type) ? type : null,
     max: Number.isFinite(max) && max > 0 ? max : null,
     sort: isOneOf(SORTS, sort) ? sort : "near",
+    fresh: one("fresh") === "1",
   };
 }
 
@@ -178,6 +181,7 @@ export function filtersToQuery(filters: Partial<Filters>): string {
   if (filters.type) q.set("type", filters.type);
   if (filters.max) q.set("max", String(filters.max));
   if (filters.sort && filters.sort !== "near") q.set("sort", filters.sort);
+  if (filters.fresh) q.set("fresh", "1");
   const s = q.toString();
   return s ? `?${s}` : "";
 }
@@ -198,6 +202,7 @@ export async function searchListings(filters: Filters, limit = 60): Promise<Publ
       if (filters.area) query = query.ilike("area", filters.area.replace(/[%_]/g, ""));
       if (filters.type) query = query.eq("room_type", filters.type);
       if (filters.max) query = query.lte("price", filters.max);
+      if (filters.fresh) query = query.gte("created_at", daysAgoIso(1));
 
       // Taken rooms stay visible (greyed out) for 7 days, then drop off.
       // Rooms not confirmed for 14 days hide until Rhema confirms them.
