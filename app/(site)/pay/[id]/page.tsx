@@ -31,7 +31,7 @@ export default async function PayPage({ params, searchParams }: PageProps<"/pay/
         <>
           {isTestMode() && (
             <p className="rounded-md border-2 border-ink bg-sticker-yellow px-3 py-2 text-sm font-bold">
-              Test mode: no real money moves. Use a Paystack test card.
+              Test mode: no real money moves. You&apos;ll get a test account and a simulate button.
             </p>
           )}
           <div className="sticker flex flex-col gap-1.5 rounded-lg bg-white p-4 text-sm font-semibold">
