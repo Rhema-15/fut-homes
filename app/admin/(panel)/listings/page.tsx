@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { CAMPUSES, ROOM_TYPES, type Campus, type RoomType, formatNaira, photoUrl } from "@/lib/options";
@@ -28,6 +29,7 @@ type Row = {
 };
 
 export default async function ListingsPage({ searchParams }: PageProps<"/admin/listings">) {
+  await connection();
   const { agent, show } = await searchParams;
   const agentId = typeof agent === "string" && agent ? agent : null;
   // Taken rooms live in their own tab so the main list stays short.
