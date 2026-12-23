@@ -22,6 +22,7 @@ export async function setAgentPassword(agentId: string, name: string, phone: str
 }
 
 export async function makeResetCode(requestId: string, name: string, phone: string, _prev: LoginState): Promise<LoginState> {
+  void _prev; // required by useActionState, not used
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_reset_code", { p_request: requestId });
   if (error || !data) return { error: error?.message ?? "That request is no longer open." };
