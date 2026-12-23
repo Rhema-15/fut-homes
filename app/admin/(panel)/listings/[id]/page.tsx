@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import Link from "next/link";
 import { KIND_LABEL, type PaymentKind, receiptNumber } from "@/lib/payments";
 import { paidDate, phoneDisplay } from "@/lib/receipt";
@@ -40,6 +41,7 @@ async function loadExtras(supabase: Awaited<ReturnType<typeof createClient>>, id
 }
 
 export default async function EditListingPage({ params, searchParams }: PageProps<"/admin/listings/[id]">) {
+  await connection();
   const { id } = await params;
   const { missing: cantShow } = await searchParams;
   const supabase = await createClient();
