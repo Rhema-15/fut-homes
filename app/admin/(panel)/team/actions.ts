@@ -18,7 +18,7 @@ export async function inviteSub(_prev: TeamResult, formData: FormData): Promise<
 
   const admin = secretClient();
   const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-    redirectTo: "https://www.fut-homes.name.ng/admin/login",
+    redirectTo: "https://www.fut-homes.name.ng/admin/set-password",
   });
   if (error || !data.user) return { error: error?.message ?? "Invite failed.", done: null };
 

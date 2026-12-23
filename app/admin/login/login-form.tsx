@@ -1,12 +1,20 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { login, type LoginState } from "../actions";
 
 const initialState: LoginState = { error: null };
 
 export default function LoginForm() {
   const [state, formAction, pending] = useActionState(login, initialState);
+
+  // Older invite emails pointed here with the session in the URL hash.
+  // Send those people to set their password instead of stranding them.
+  useEffect(() => {
+    if (/type=(invite|recovery)/.test(window.location.hash)) {
+      window.location.replace(`/admin/set-password${window.location.hash}`);
+    }
+  }, []);
 
   return (
     <form action={formAction} className="mt-6 flex flex-col gap-4">

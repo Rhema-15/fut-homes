@@ -33,8 +33,11 @@ export async function updateSession(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const onLoginPage = path === "/admin/login";
+  // Invite/recovery links land here with the session in the URL hash,
+  // which only the browser can read — let the page handle it.
+  const onSetPasswordPage = path === "/admin/set-password";
 
-  if (!loggedIn && !onLoginPage) {
+  if (!loggedIn && !onLoginPage && !onSetPasswordPage) {
     return redirectKeepingCookies(request, response, "/admin/login");
   }
   if (loggedIn && onLoginPage) {
