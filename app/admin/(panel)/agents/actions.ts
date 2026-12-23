@@ -48,7 +48,8 @@ export async function updateAgent(id: string, _prev: FormState, formData: FormDa
   const { error } = await supabase.from("agents").update(parsed.fields).eq("id", id);
   if (error) return { error: saveError("agent", error.message) };
   if (before?.photo_path && before.photo_path !== parsed.fields.photo_path) {
-    await supabase.storage.from("photos").remove([before.photo_path]);
+    const { error: removeError } = await supabase.storage.from("photos").remove([before.photo_path]);
+    if (removeError) console.error("updateAgent remove old photo", removeError);
   }
   redirect("/admin/agents");
 }
@@ -56,7 +57,8 @@ export async function updateAgent(id: string, _prev: FormState, formData: FormDa
 // Hiding an agent hides all their listings from students too.
 export async function setAgentActive(id: string, isActive: boolean) {
   const supabase = await createClient();
-  await supabase.from("agents").update({ is_active: isActive }).eq("id", id);
+  const { error } = await supabase.from("agents").update({ is_active: isActive }).eq("id", id);
+  if (error) console.error("setAgentActive", error);
   redirect(`/admin/agents/${id}`);
 }
 
@@ -65,6 +67,10 @@ export async function deleteAgent(id: string) {
   const supabase = await createClient();
   const { data: agent } = await supabase.from("agents").select("photo_path").eq("id", id).single();
   const { error } = await supabase.from("agents").delete().eq("id", id);
-  if (!error && agent?.photo_path) await supabase.storage.from("photos").remove([agent.photo_path]);
+  if (error) console.error("deleteAgent", error);
+  if (!error && agent?.photo_path) {
+    const { error: removeError } = await supabase.storage.from("photos").remove([agent.photo_path]);
+    if (removeError) console.error("deleteAgent remove photo", removeError);
+  }
   redirect("/admin/agents");
 }

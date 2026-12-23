@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import AgentForm from "../agent-form";
 import { createAgent } from "../actions";
 
 export const metadata: Metadata = { title: "Add agent · FUT Homes admin", robots: { index: false } };
 
-export default function NewAgentPage() {
+export default async function NewAgentPage() {
+  await connection();
   return (
     <div className="max-w-md">
       <h1 className="text-2xl font-semibold">Add agent</h1>

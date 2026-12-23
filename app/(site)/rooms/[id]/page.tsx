@@ -276,7 +276,7 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
                   Pay inspection fee ({formatNaira(inspection)})
                 </Link>
               ) : null}
-              <p className="text-center text-xs font-medium text-muted">Paid to FUT Homes through Paystack. Instant receipt.</p>
+              <p className="text-center text-xs font-medium text-muted">Paid to FUT Homes by bank transfer. Instant receipt.</p>
             </div>
           )}
         </section>

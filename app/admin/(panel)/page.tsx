@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import NeedsChecking from "@/components/admin/needs-checking";
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPage() {
+  await connection();
   const supabase = await createClient();
   const [{ data: userData }, agents, listings, available] = await Promise.all([
     supabase.auth.getUser(),

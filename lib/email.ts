@@ -42,7 +42,7 @@ function receiptHtml(p: Payment): string {
 <tr><td style="padding:10px 0 0;border-top:2px dashed #160b33;font-size:16px;font-weight:800;color:#160b33">Total paid</td>
 <td style="padding:10px 0 0;border-top:2px dashed #160b33;text-align:right;font-size:18px;font-weight:800;color:#5b2be0">${formatNaira(p.amount)}</td></tr>
 </table>
-<p style="margin:16px 0 0;font-size:12px;color:#4b3f6b">${esc(channelLabel(p.channel))} via Paystack · Paid to FUT Homes · Ref ${esc(p.reference)}</p>
+<p style="margin:16px 0 0;font-size:12px;color:#4b3f6b">${esc(channelLabel(p.channel))} · Paid to FUT Homes · Ref ${esc(p.reference)}</p>
 <p style="margin:20px 0 0"><a href="${url}" style="display:inline-block;background:#5b2be0;color:#ffffff;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:12px;border:2px solid #160b33">View your receipt</a></p>
 <p style="margin:16px 0 0;font-size:12px;color:#4b3f6b">The PDF receipt is attached. Questions? WhatsApp <a href="https://wa.me/${FUT_HOMES_WHATSAPP}" style="color:#5b2be0">+${FUT_HOMES_WHATSAPP}</a> and quote ${no}.</p>
 </td></tr></table>
@@ -88,6 +88,7 @@ export async function sendAdminPaymentAlert(p: Payment): Promise<boolean> {
 <div style="max-width:520px;margin:auto;background:#fff;border:2px solid #160b33;border-radius:16px;padding:20px">
 <p style="margin:0 0 4px;font-size:20px;font-weight:800;color:#160b33">💰 ${formatNaira(p.amount)} received</p>
 <p style="margin:0 0 14px;color:#4b3f6b">${KIND_LABEL[p.kind]} · ${no}</p>
+${p.admin_note ? `<p style="margin:0 0 14px;background:#fde8e8;border:2px solid #b91c1c;border-radius:10px;padding:10px 12px;color:#7f1d1d;font-weight:800">⚠️ ${esc(p.admin_note)}</p>` : ""}
 <table role="presentation" style="font-size:14px">
 ${row("Student", esc(p.student_name))}
 ${row("WhatsApp", `<a href="https://wa.me/${phone}" style="color:#5b2be0">+${phone}</a>`)}

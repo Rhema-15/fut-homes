@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import ListingForm from "../listing-form";
@@ -9,6 +10,7 @@ export const instant = false;
 export const metadata: Metadata = { title: "Add listing · FUT Homes admin", robots: { index: false } };
 
 export default async function NewListingPage({ searchParams }: PageProps<"/admin/listings/new">) {
+  await connection();
   const { added, agent } = await searchParams;
   const addedKey = typeof added === "string" ? added : "first";
   const lastAgent = typeof agent === "string" ? agent : undefined;

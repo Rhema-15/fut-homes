@@ -30,7 +30,7 @@ export function channelLabel(channel: string | null): string {
     case "qr":
       return "QR";
     default:
-      return channel ? channel.replace(/_/g, " ") : "Paystack";
+      return channel ? channel.replace(/_/g, " ") : "Bank transfer";
   }
 }
 
@@ -120,7 +120,7 @@ export async function receiptPdf(p: Payment): Promise<Uint8Array> {
   y -= 40;
 
   text("Payment method", M, y, 10, bold, MUTED);
-  text(`${channelLabel(p.channel)} via Paystack`, M + 120, y, 10);
+  text(channelLabel(p.channel), M + 120, y, 10);
   y -= 16;
   text("Reference", M, y, 10, bold, MUTED);
   text(p.reference, M + 120, y, 10);

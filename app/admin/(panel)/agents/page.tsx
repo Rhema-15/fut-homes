@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { formatWhatsapp, photoUrl } from "@/lib/options";
@@ -8,6 +9,7 @@ export const instant = false;
 export const metadata: Metadata = { title: "Agents · FUT Homes admin", robots: { index: false } };
 
 export default async function AgentsPage() {
+  await connection();
   const supabase = await createClient();
   // Falls back to the old columns until SQL 005 has been run.
   let { data: agents, error } = await supabase

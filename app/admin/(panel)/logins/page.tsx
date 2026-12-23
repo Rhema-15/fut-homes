@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { waNumber } from "@/lib/agent-portal";
 import { SITE_HOST } from "@/lib/share";
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
 type AgentLogin = { id: string; name: string; whatsapp: string; has_login: boolean; reset_id: string | null };
 
 export default async function LoginsPage() {
+  await connection();
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_agent_logins");
   const agents = (data ?? []) as AgentLogin[];

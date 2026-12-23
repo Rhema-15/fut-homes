@@ -40,7 +40,6 @@ function RoomCard({ room, number, total }: { room: PortalRoom; number: number; t
   ].filter((r): r is { label: string; amount: number } => r !== null);
   const total_ = rows.reduce((s, r) => s + r.amount, 0);
   const amenities = (room.amenities ?? []).map((a) => (AMENITIES as Record<string, string>)[a]).filter(Boolean);
-  const answered = room.answer !== null;
 
   return (
     <li id={room.id} className="sticker overflow-hidden rounded-lg bg-white">
