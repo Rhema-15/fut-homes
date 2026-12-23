@@ -70,9 +70,14 @@ export default async function ListingsPage({ searchParams }: PageProps<"/admin/l
     <div>
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">Listings</h1>
-        <Link href="/admin/listings/new" className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white">
-          Add listing
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/admin/listings/bulk" className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium">
+            Bulk add
+          </Link>
+          <Link href="/admin/listings/new" className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white">
+            Add listing
+          </Link>
+        </div>
       </div>
 
       <nav className="mt-4 flex gap-4 border-b border-neutral-200 text-sm">

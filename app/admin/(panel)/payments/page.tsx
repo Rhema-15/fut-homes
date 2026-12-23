@@ -9,7 +9,9 @@ import { emailEnabled } from "@/lib/email";
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/admin/payments">) {
   await connection();
-  const show = (await searchParams).show === "all" ? "all" : "paid";
+  const params = await searchParams;
+  const show = params.show === "all" ? "all" : "paid";
+  const q = (typeof params.q === "string" ? params.q : "").trim().toLowerCase().slice(0, 80);
   const supabase = await createClient();
   let query = supabase.from("payments").select("*").order("created_at", { ascending: false }).limit(200);
   if (show === "paid") query = query.eq("status", "paid");
@@ -27,7 +29,14 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
     );
   }
 
-  const payments = (data ?? []) as Payment[];
+  const allPayments = (data ?? []) as Payment[];
+  const payments = q
+    ? allPayments.filter((p) =>
+        [p.student_name, p.student_email, p.student_phone, p.reference, receiptNumber(p.receipt_no), p.room_snapshot?.title]
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(q)),
+      )
+    : allPayments;
   const paid = payments.filter((p) => p.status === "paid");
   const owedToAgents = paid.filter((p) => p.kind === "move_in" && !p.agent_paid_at);
 
@@ -45,6 +54,24 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
         </div>
       </div>
 
+      <form method="get" className="flex gap-2">
+        {show === "all" && <input type="hidden" name="show" value="all" />}
+        <input
+          name="q"
+          defaultValue={q}
+          placeholder="Search name, phone, email, receipt FH-…"
+          className="h-11 flex-1 rounded-md border border-neutral-300 bg-white px-3 text-base"
+        />
+        <button type="submit" className="rounded-md bg-neutral-900 px-4 text-sm font-medium text-white">
+          Search
+        </button>
+        {q && (
+          <Link href={show === "all" ? "/admin/payments?show=all" : "/admin/payments"} className="flex items-center text-sm underline">
+            Clear
+          </Link>
+        )}
+      </form>
+
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div className="rounded-md border border-neutral-200 p-3">
           <p className="text-neutral-600">Received (shown)</p>
@@ -56,7 +83,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
         </div>
       </div>
 
-      {payments.length === 0 && <p className="text-neutral-600">No payments yet.</p>}
+      {payments.length === 0 && <p className="text-neutral-600">{q ? `No payments match “${q}”.` : "No payments yet."}</p>}
 
       <ul className="flex flex-col gap-3">
         {payments.map((p) => (

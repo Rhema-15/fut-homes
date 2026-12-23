@@ -22,7 +22,7 @@ export default async function AdminPage() {
       .from("listings")
       .select("id", { count: "exact", head: true })
       .eq("status", "available"),
-    supabase.from("payments").select("amount").eq("status", "paid"),
+    supabase.from("payments").select("amount, created_at").eq("status", "paid"),
     supabase
       .from("payments")
       .select("id", { count: "exact", head: true })
@@ -31,11 +31,20 @@ export default async function AdminPage() {
   ]);
 
   const received = (paidPayments.data ?? []).reduce((s, p) => s + (p.amount ?? 0), 0);
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const paidToday = (paidPayments.data ?? []).filter(
+    (p) => "created_at" in p && new Date(p.created_at as string) >= todayStart,
+  );
   const stats = [
     { label: "Available rooms", value: available.count ?? 0 },
     { label: "Listings", value: listings.count ?? 0 },
     { label: "Agents", value: agents.count ?? 0 },
     { label: "Received (all time)", value: `₦${received.toLocaleString("en-NG")}` },
+    {
+      label: "Paid today",
+      value: `${paidToday.length} · ₦${paidToday.reduce((s, p) => s + (p.amount ?? 0), 0).toLocaleString("en-NG")}`,
+    },
   ];
 
   return (
@@ -52,7 +61,7 @@ export default async function AdminPage() {
         </Link>
       )}
 
-      <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {stats.map((s) => (
           <div key={s.label} className="rounded-lg border border-neutral-200 p-3">
             <dt className="text-xs text-neutral-500">{s.label}</dt>
@@ -68,8 +77,8 @@ export default async function AdminPage() {
         <Link href="/admin/listings/new" className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium">
           Add listing
         </Link>
-        <Link href="/admin/import" className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium">
-          Import from chat
+        <Link href="/admin/listings/bulk" className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium">
+          Bulk add rooms
         </Link>
         <Link href="/refunds" className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium">
           Refund policy
