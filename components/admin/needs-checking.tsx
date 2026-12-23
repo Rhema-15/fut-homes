@@ -1,4 +1,5 @@
 import { CHECK_AFTER_DAYS, HIDE_AFTER_DAYS } from "@/lib/public-data";
+import { connection } from "next/server";
 import { whatsappLink } from "@/lib/contact";
 import { ROOM_TYPES, type RoomType, formatNaira } from "@/lib/options";
 import { createClient } from "@/lib/supabase/server";
@@ -25,6 +26,7 @@ function daysSince(iso: string) {
 // Rooms nobody has confirmed for a week. One tap asks the agent on
 // WhatsApp; then Still available or Taken.
 export default async function NeedsChecking() {
+  await connection();
   const supabase = await createClient();
   const cutoff = isoDaysAgo(CHECK_AFTER_DAYS);
   const { data, error } = await supabase
