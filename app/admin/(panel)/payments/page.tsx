@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { formatNaira } from "@/lib/options";
 import { type Payment, KIND_LABEL, receiptNumber } from "@/lib/payments";
@@ -7,6 +8,7 @@ import { emailReceipt, setAgentPaid } from "./actions";
 import { emailEnabled } from "@/lib/email";
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/admin/payments">) {
+  await connection();
   const show = (await searchParams).show === "all" ? "all" : "paid";
   const supabase = await createClient();
   let query = supabase.from("payments").select("*").order("created_at", { ascending: false }).limit(200);
@@ -84,6 +86,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
               · {p.student_email}
             </p>
             <p className="text-neutral-500">{p.status === "paid" ? `Paid ${paidDate(p.paid_at)}` : `Started ${paidDate(p.created_at)}`}</p>
+            {p.admin_note && <p className="rounded bg-red-100 px-2 py-1 font-semibold text-red-800">⚠️ {p.admin_note}</p>}
             {p.status === "paid" && (
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <a href={`/receipt/${p.reference}`} target="_blank" rel="noopener noreferrer" className="underline">
