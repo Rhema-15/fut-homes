@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import ImportClient from "./import-client";
 
@@ -8,6 +9,7 @@ export const metadata: Metadata = { title: "Import · FUT Homes admin", robots: 
 // Listings prepared in the chat arrive as files in /public/_import with a
 // batch.json. This page uploads them with one tap, from any device.
 export default async function ImportPage() {
+  await connection();
   const supabase = await createClient();
   const [{ data: agents }, { data: existing }] = await Promise.all([
     supabase.from("agents").select("id, name").order("name"),
