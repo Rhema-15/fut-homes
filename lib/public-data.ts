@@ -317,3 +317,8 @@ export async function spacesLeft(id: string): Promise<number | null> {
   if (error) return null;
   return (data as { spaces_left: number | null } | null)?.spaces_left ?? null;
 }
+
+// True if the listing was uploaded within the last `days` days.
+export function uploadedWithin(listing: PublicListing, days: number): boolean {
+  return new Date(listing.created_at).getTime() >= Date.now() - days * 24 * 60 * 60 * 1000;
+}

@@ -4,7 +4,7 @@ import { ListingGrid } from "@/components/public/listing-card";
 import SearchForm from "@/components/public/search-form";
 import { SafetyWarning } from "@/components/public/site-chrome";
 import { formatNaira, formatNairaShort, photoUrl } from "@/lib/options";
-import { type AreaSummary, listAreas, newestListings } from "@/lib/public-data";
+import { type AreaSummary, listAreas, newestListings, uploadedWithin } from "@/lib/public-data";
 
 export const instant = false;
 
@@ -43,6 +43,11 @@ export default async function HomePage() {
       .map((r) => r.photos[0])
       .find((p) => p && !usedCovers.has(p)) ?? null;
   const hasRoommates = rooms.some((r) => r.room_type === "shared");
+  // "Fresh this week" only when rooms really were uploaded this week;
+  // otherwise the same section honestly says "Latest rooms".
+  const freshRooms = rooms.filter((r) => uploadedWithin(r, 7));
+  const showcase = (freshRooms.length > 0 ? freshRooms : rooms).slice(0, 4);
+  const showcaseTitle = freshRooms.length > 0 ? "Fresh this week" : "Latest rooms";
 
   return (
     <div className="mx-auto w-full max-w-5xl">
@@ -88,7 +93,7 @@ export default async function HomePage() {
 
       <section className="flex flex-col gap-3 px-[18px] pt-6">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-[22px] leading-[26px] font-extrabold tracking-[-0.03em]">Fresh this week</h2>
+          <h2 className="text-[22px] leading-[26px] font-extrabold tracking-[-0.03em]">{showcaseTitle}</h2>
           {rooms.length > 0 && (
             <Link href="/rooms" className="text-sm font-bold text-brand-700 underline-offset-4 hover:underline">
               See all
@@ -96,7 +101,7 @@ export default async function HomePage() {
           )}
         </div>
         {rooms.length > 0 ? (
-          <ListingGrid listings={rooms.slice(0, 4)} />
+          <ListingGrid listings={showcase} />
         ) : (
           <p className="sticker rounded-lg bg-white p-4 font-medium text-muted">
             New rooms are being added this week. Check back soon. No wahala.
