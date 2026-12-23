@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { waNumber } from "@/lib/agent-portal";
@@ -42,6 +43,7 @@ function typeName(t: string | null) {
 }
 
 export default async function AvailabilityPage({ searchParams }: PageProps<"/admin/availability">) {
+  await connection();
   const q = String((await searchParams).q ?? "");
   const supabase = await createClient();
 
