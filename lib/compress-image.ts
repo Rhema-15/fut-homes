@@ -181,10 +181,11 @@ export async function videoStills(file: File, count: number): Promise<{ stills: 
       });
     }
 
-    // Look at 3 candidate frames for every still we need, then keep the
-    // sharpest, best-lit one from each third of the video. Evenly spread, so
-    // the photos still cover the whole room.
-    const PER = ENHANCE_STILLS ? 3 : 1;
+    // Look at 2 candidate frames for every still we need, then keep the
+    // sharpest, best-lit one from each part of the video. Evenly spread, so
+    // the photos still cover the whole room. (Was 3 candidates; the extra
+    // seeks made adding a room noticeably slower for little gain.)
+    const PER = ENHANCE_STILLS ? 2 : 1;
     const total = count * PER;
     const times: number[] = [];
     for (let i = 0; i < total; i++) {

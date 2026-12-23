@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default async function AdminPage() {
   await connection();
   const supabase = await createClient();
-  const [{ data: userData }, agents, listings, available] = await Promise.all([
+  const [{ data: userData }, agents, listings, available, paidPayments, refundFlags] = await Promise.all([
     supabase.auth.getUser(),
     supabase.from("agents").select("id", { count: "exact", head: true }),
     supabase.from("listings").select("id", { count: "exact", head: true }),
@@ -22,12 +22,20 @@ export default async function AdminPage() {
       .from("listings")
       .select("id", { count: "exact", head: true })
       .eq("status", "available"),
+    supabase.from("payments").select("amount").eq("status", "paid"),
+    supabase
+      .from("payments")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "paid")
+      .ilike("admin_note", "%refund%"),
   ]);
 
+  const received = (paidPayments.data ?? []).reduce((s, p) => s + (p.amount ?? 0), 0);
   const stats = [
-    { label: "Agents", value: agents.count ?? 0 },
-    { label: "Listings", value: listings.count ?? 0 },
     { label: "Available rooms", value: available.count ?? 0 },
+    { label: "Listings", value: listings.count ?? 0 },
+    { label: "Agents", value: agents.count ?? 0 },
+    { label: "Received (all time)", value: `₦${received.toLocaleString("en-NG")}` },
   ];
 
   return (
@@ -35,7 +43,16 @@ export default async function AdminPage() {
       <h1 className="text-2xl font-semibold">Dashboard</h1>
       <p className="mt-1 text-sm text-neutral-500">Logged in as {userData.user?.email}</p>
 
-      <dl className="mt-6 grid grid-cols-3 gap-3">
+      {(refundFlags.count ?? 0) > 0 && (
+        <Link
+          href="/admin/payments"
+          className="mt-6 block rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800"
+        >
+          ⚠️ {refundFlags.count} paid payment{refundFlags.count === 1 ? "" : "s"} flagged for refund — tap to review
+        </Link>
+      )}
+
+      <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map((s) => (
           <div key={s.label} className="rounded-lg border border-neutral-200 p-3">
             <dt className="text-xs text-neutral-500">{s.label}</dt>
@@ -53,6 +70,9 @@ export default async function AdminPage() {
         </Link>
         <Link href="/admin/import" className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium">
           Import from chat
+        </Link>
+        <Link href="/refunds" className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium">
+          Refund policy
         </Link>
       </div>
 

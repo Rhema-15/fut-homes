@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import AdminNav from "@/components/admin/admin-nav";
 import { logout } from "../actions";
 
 // Admin pages read the login cookie, so they render per request.
@@ -34,26 +35,7 @@ export default async function AdminPanelLayout({ children }: LayoutProps<"/admin
           <Link href="/admin" className="font-semibold">
             FUT Homes admin
           </Link>
-          <nav className="flex gap-4 text-sm">
-            <Link href="/admin/agents" className="hover:underline">
-              Agents
-            </Link>
-            <Link href="/admin/listings" className="hover:underline">
-              Listings
-            </Link>
-            <Link href="/admin/payments" className="hover:underline">
-              Payments
-            </Link>
-            <Link href="/admin/import" className="hover:underline">
-              Import
-            </Link>
-            <Link href="/admin/availability" className="hover:underline">
-              Availability
-            </Link>
-            <Link href="/admin/logins" className="hover:underline">
-              Logins
-            </Link>
-          </nav>
+          <AdminNav />
           <form action={logout} className="ml-auto">
             <button type="submit" className="text-sm text-neutral-600 hover:underline">
               Log out
@@ -61,7 +43,7 @@ export default async function AdminPanelLayout({ children }: LayoutProps<"/admin
           </form>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">{children}</main>
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 pb-28 sm:pb-8">{children}</main>
     </div>
   );
 }

@@ -27,8 +27,11 @@ function original(file: File): VideoResult {
 
 // WhatsApp already squeezes videos hard. Re-recording one takes as long as
 // the video plays and saves little, so light files go up as they are.
-const LIGHT_BYTES = 8 * 1024 * 1024;
-const LIGHT_BITRATE = 1_600_000;
+// Raised from 8MB/1.6Mbps: re-recording takes as long as the video
+// plays, which was the slowest part of adding a room. Most agent
+// videos now upload as-is; only truly heavy ones get shrunk.
+const LIGHT_BYTES = 15 * 1024 * 1024;
+const LIGHT_BITRATE = 2_500_000;
 
 export function isAlreadyLight(file: File, seconds: number | null): boolean {
   if (file.size <= LIGHT_BYTES) return true;

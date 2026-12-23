@@ -156,18 +156,21 @@ export default function PhotoUpload({
       await Promise.all([photoJob, videoJob]);
     }
 
+    // Photos compress + upload in parallel (was one-by-one, which made
+    // adding a room feel slow). Videos still go one at a time.
+    const photoFiles = files.filter((f) => !f.type.startsWith("video/")).slice(0, Math.max(0, room));
+    room -= photoFiles.length;
+    await Promise.all(
+      photoFiles.map(async (file) => {
+        try {
+          await uploadPhoto(await compressImage(file));
+        } catch {
+          failed += 1;
+        }
+      }),
+    );
     for (const file of files) {
-      if (file.type.startsWith("video/")) {
-        if (allowVideo) await handleVideo(file);
-        continue;
-      }
-      if (room <= 0) continue;
-      try {
-        await uploadPhoto(await compressImage(file));
-        room -= 1;
-      } catch {
-        failed += 1;
-      }
+      if (file.type.startsWith("video/") && allowVideo) await handleVideo(file);
     }
 
     if (loginExpired) {
