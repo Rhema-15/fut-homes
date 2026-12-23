@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Your receipt", robots: { index: fals
 export default async function ReceiptPage({ params }: PageProps<"/receipt/[ref]">) {
   await connection();
   const { ref } = await params;
-  // Checks with Paystack again if it's still pending (e.g. a slow transfer).
+  // Checks with BRYT Pay again if it's still pending (e.g. a slow transfer).
   const payment = await finalizePayment(ref);
   if (!payment) notFound();
 
@@ -27,12 +27,17 @@ export default async function ReceiptPage({ params }: PageProps<"/receipt/[ref]"
         <p className="sticker rounded-lg bg-white p-4 font-semibold">
           {failed
             ? "No money was taken. You can try again from the room page."
-            : "Paystack hasn't confirmed it yet. Bank transfers can take a few minutes. Refresh this page in a moment. If money left your account, keep this page and message us."}
+            : "Your transfer hasn't been confirmed yet. Bank transfers can take a few minutes. Refresh this page in a moment. If money left your account, keep this page and message us."}
         </p>
         {!failed && (
-          <Link href={`/receipt/${payment.reference}`} className="sticker flex h-12 items-center justify-center rounded-md bg-brand-700 font-extrabold text-white">
-            Refresh
-          </Link>
+          <>
+            <Link href={`/pay/transfer/${payment.reference}`} className="sticker flex h-12 items-center justify-center rounded-md bg-brand-700 font-extrabold text-white">
+              Back to transfer details
+            </Link>
+            <Link href={`/receipt/${payment.reference}`} className="text-center text-sm font-bold text-brand-700 underline">
+              Refresh
+            </Link>
+          </>
         )}
         {payment.listing_id && (
           <Link href={`/rooms/${payment.listing_id}`} className="text-center text-sm font-bold text-brand-700 underline">
@@ -108,7 +113,7 @@ export default async function ReceiptPage({ params }: PageProps<"/receipt/[ref]"
 
         <div className="border-t-2 border-ink bg-bg px-4 py-3 text-xs font-medium text-muted">
           <p>
-            {channelLabel(payment.channel)} via Paystack · Paid to FUT Homes
+            {channelLabel(payment.channel)} · Paid to FUT Homes
           </p>
           <p className="break-all">Ref: {payment.reference}</p>
         </div>
