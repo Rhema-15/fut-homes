@@ -93,7 +93,8 @@ export default function ListingForm({
   const [uploading, setUploading] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const [post, setPost] = useState("");
-  const [filled, setFilled] = useState<{ got: string[]; check: string[] } | null>(null);
+  const [filled, setFilled] = useState<{ got: string[]; check: { field: string; msg: string }[] } | null>(null);
+  const [fixed, setFixed] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState(false);
   const [dupes, setDupes] = useState<ExistingListing[]>([]);
   const [newAgent, setNewAgent] = useState(quickAdd && agents.length === 0);
@@ -179,7 +180,7 @@ export default function ListingForm({
       if (el && value !== undefined && value !== "") el.value = String(value);
     };
     const got: string[] = [];
-    const check: string[] = [];
+    const check: { field: string; msg: string }[] = [];
     set("title", p.title);
     if (p.agentId) {
       set("agent_id", p.agentId);
@@ -193,23 +194,27 @@ export default function ListingForm({
         const wa = form.current?.elements.namedItem("new_agent_whatsapp") as HTMLInputElement | null;
         if (wa) wa.value = "0" + p.phone!.slice(3);
       });
-      check.push("The number in the post isn't one of your agents, so New agent is open. Add their name.");
+      check.push({ field: "new_agent_name", msg: "The number in the post isn't one of your agents, so New agent is open. Add their name." });
     }
     if (p.roomType) {
       set("room_type", p.roomType);
       got.push("room type");
-    } else check.push("Room type isn't clear in the post. Pick it.");
+    } else check.push({ field: "room_type", msg: "Room type isn't clear in the post. Pick it." });
     if (p.campus) {
       set("campus", p.campus);
       got.push("campus");
-    } else check.push("Campus isn't in the post. Check it's right.");
+    } else check.push({ field: "campus", msg: "Campus isn't in the post. Check it's right." });
+    if (p.location) {
+      set("location", p.location);
+      got.push("location");
+    } else check.push({ field: "location", msg: "Location isn't clear in the post. Pick where the room actually is." });
     if (p.area) {
       set("area", p.area);
       got.push("area");
     } else {
       set("area", "");
       (f.elements.namedItem("area") as HTMLInputElement).value = "";
-      check.push("No area found. Add it if you know it.");
+      check.push({ field: "area", msg: "No area found. Add it if you know it." });
     }
     if (p.price) {
       set("price", p.price.toLocaleString("en-NG"));
@@ -218,7 +223,7 @@ export default function ListingForm({
     } else {
       (f.elements.namedItem("price") as HTMLInputElement).value = "";
       setDraft(true);
-      check.push("No price in the post (\"DM for price\"). It will save as a hidden draft; ask the agent and add the price later.");
+      check.push({ field: "price", msg: "No price in the post (\"DM for price\"). It will save as a hidden draft; ask the agent and add the price later." });
     }
     (f.elements.namedItem("agent_fee") as HTMLInputElement).value = p.agentFee ? p.agentFee.toLocaleString("en-NG") : "";
     (f.elements.namedItem("caution_fee") as HTMLInputElement).value = p.cautionFee ? p.cautionFee.toLocaleString("en-NG") : "";
@@ -230,8 +235,9 @@ export default function ListingForm({
     });
     if (p.amenities.length) got.push(`${p.amenities.length} ticks`);
     (f.elements.namedItem("description") as HTMLTextAreaElement).value = p.description ?? "";
-    if (/total package/i.test(p.feesNote ?? "")) check.push("\"Total package\": rent already includes fees, so leave agent and caution fee empty.");
+    if (/total package/i.test(p.feesNote ?? "")) check.push({ field: "agent_fee", msg: "\"Total package\": rent already includes fees, so leave agent and caution fee empty." });
     setFilled({ got, check });
+    setFixed({});
 
     // Same price + same type + same area = probably the same room reposted.
     setDupes(
@@ -244,7 +250,19 @@ export default function ListingForm({
   }
 
   return (
-    <form ref={form} action={formAction} onSubmit={remember} className="mt-6 flex flex-col gap-4">
+    <form
+      ref={form}
+      action={formAction}
+      onSubmit={remember}
+      onChange={(e) => {
+        const el = e.target as unknown as HTMLInputElement | HTMLSelectElement;
+        if (el.name && el.value) {
+          setFixed((prev) => ({ ...prev, [el.name]: true }));
+          setTimeout(() => {
+            setFilled((prev) => (prev ? { ...prev, check: prev.check.filter((c) => c.field !== el.name) } : prev));
+          }, 1600);
+        }
+      }} className="mt-6 flex flex-col gap-4">
       {quickAdd && (
         <div className="flex flex-col gap-2 rounded-md border border-neutral-300 bg-neutral-50 p-3">
           <label htmlFor="agent-post" className="text-sm font-medium">
@@ -305,11 +323,13 @@ export default function ListingForm({
           {filled && (
             <div role="status" className="text-sm">
               {filled.got.length > 0 && <p className="text-green-700">Filled: {filled.got.join(", ")}. Check them below.</p>}
-              {filled.check.map((c) => (
-                <p key={c} className="text-amber-700">
-                  ⚠ {c}
-                </p>
-              ))}
+              {filled.check.map((c) =>
+                fixed[c.field] ? (
+                  <p key={c.field} className="text-green-700">✓ Fixed</p>
+                ) : (
+                  <p key={c.field} className="text-amber-700">⚠ {c.msg}</p>
+                ),
+              )}
             </div>
           )}
         </div>

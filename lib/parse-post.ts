@@ -4,11 +4,14 @@
 import type { Amenity } from "./amenities";
 import type { Campus, RoomType } from "./options";
 import { ROOM_TYPES } from "./options";
+import { LOCATIONS, type LocationId } from "./locations";
+import { FUT_HOMES_WHATSAPP } from "./contact";
 
 export type ParsedPost = {
   title?: string;
   roomType?: RoomType;
   campus?: Campus;
+  location?: LocationId;
   area?: string;
   price?: number;
   agentFee?: number;
@@ -118,6 +121,18 @@ export function parsePost(
 
   result.area = findArea(text, opts.knownAreas ?? []);
 
+  // Location (what students search by): explicit place names first, then
+  // known sub-areas. Never from nearest campus alone: Dama is near GK
+  // campus but is not GK. Only GK/Bosso named in the post count, since
+  // those are also place names students use.
+  const areaLower = (result.area ?? "").toLowerCase();
+  if (/\bdama\b/.test(lower) || areaLower.includes("dama")) result.location = "dama";
+  else if (/gidan painti|\bpainti\b/.test(lower) || areaLower.includes("painti")) result.location = "gidan_painti";
+  else if (/gidan mangoro|\bmangoro\b/.test(lower) || areaLower.includes("mangoro")) result.location = "gidan_mangoro";
+  else if (LOCATIONS.gk.areas.some((a) => areaLower === a.toLowerCase() || lower.includes(a.toLowerCase().replace(/ road$/, "")))) result.location = "gk";
+  else if (/gidan kwano|\bgk\b/.test(lower)) result.location = "gk";
+  else if (/\bbosso\b/.test(lower)) result.location = "bosso";
+
   // Money: fee lines feed the fee fields, everything else is rent.
   const rents: number[] = [];
   const notes: string[] = [];
@@ -179,7 +194,12 @@ export function parsePost(
   if (phoneMatch) {
     let digits = phoneMatch[0].replace(/\D/g, "");
     if (digits.startsWith("0")) digits = "234" + digits.slice(1);
-    result.phone = digits;
+    // Rhema's own FUT Homes caption carries his number: not a new agent.
+    if (digits === FUT_HOMES_WHATSAPP) {
+      result.phone = undefined;
+    } else {
+      result.phone = digits;
+    }
     const byPhone = (opts.agents ?? []).find((a) => a.whatsapp === digits);
     if (byPhone) result.agentId = byPhone.id;
   }
