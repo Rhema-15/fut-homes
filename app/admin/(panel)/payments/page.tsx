@@ -41,7 +41,8 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
       )
     : allPayments;
   const paid = payments.filter((p) => p.status === "paid");
-  const owedToAgents = paid.filter((p) => p.kind === "move_in" && !p.agent_paid_at);
+  const isTest = (p: Payment) => new Date(p.created_at) < new Date("2026-12-24T00:00:00+01:00");
+  const owedToAgents = paid.filter((p) => p.kind === "move_in" && !p.agent_paid_at && !isTest(p));
 
   return (
     <div className="flex flex-col gap-5">
@@ -78,7 +79,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div className="rounded-md border border-neutral-200 p-3">
           <p className="text-neutral-600">Received (shown)</p>
-          <p className="text-xl font-semibold">{formatNaira(paid.reduce((s, p) => s + p.amount, 0))}</p>
+          <p className="text-xl font-semibold">{formatNaira(paid.filter((p) => !isTest(p)).reduce((s, p) => s + p.amount, 0))}</p>
         </div>
         <div className="rounded-md border border-neutral-200 p-3">
           <p className="text-neutral-600">Move-ins not yet paid to agent</p>
@@ -94,6 +95,9 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="font-semibold">
                 {formatNaira(p.amount)} · {KIND_LABEL[p.kind]}
+                {isTest(p) && (
+                  <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">TEST</span>
+                )}
               </span>
               <span
                 className={
