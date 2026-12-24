@@ -23,7 +23,13 @@ export default async function AdminPage() {
       .from("listings")
       .select("id", { count: "exact", head: true })
       .eq("status", "available"),
-    supabase.from("payments").select("amount, created_at").eq("status", "paid"),
+    supabase
+      .from("payments")
+      .select("amount, created_at")
+      .eq("status", "paid")
+      // Live payments only: test-mode payments before go-live (2026-12-24)
+      // are not real money and must not count as received.
+      .gte("created_at", "2026-12-24T00:00:00+01:00"),
     supabase
       .from("payments")
       .select("id", { count: "exact", head: true })
