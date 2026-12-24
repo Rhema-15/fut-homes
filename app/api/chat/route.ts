@@ -13,7 +13,7 @@ const MAX_MESSAGES = 12;
 type Msg = { role: "user" | "assistant"; text: string };
 
 async function liveContext(): Promise<string> {
-  const rooms = await searchListings({}, 60);
+  const rooms = await searchListings({ campus: null, area: null, type: null, max: null, sort: "near" }, 60);
   const available = rooms.filter((r) => r.status === "available");
   if (available.length === 0) return "No rooms are currently available on the site.";
   return available
