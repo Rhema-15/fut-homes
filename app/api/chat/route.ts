@@ -59,26 +59,36 @@ export async function POST(req: Request) {
 
   try {
     const rooms = await liveContext();
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${key}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: `${RULES}\n\nLive available rooms right now:\n${rooms}` }] },
-          contents: messages.map((m) => ({
-            role: m.role === "assistant" ? "model" : "user",
-            parts: [{ text: m.text }],
-          })),
-          generationConfig: { temperature: 0.3, maxOutputTokens: 500 },
-        }),
-      },
-    );
-    if (!res.ok) throw new Error(`gemini ${res.status}`);
-    const data = await res.json();
-    const reply =
-      data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("").trim() ||
-      "Sorry, I could not answer that. Please message us on WhatsApp: https://wa.me/2349133615232";
+    const payload = JSON.stringify({
+      systemInstruction: { parts: [{ text: `${RULES}\n\nLive available rooms right now:\n${rooms}` }] },
+      contents: messages.map((m) => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: m.text }],
+      })),
+      generationConfig: { temperature: 0.3, maxOutputTokens: 500 },
+    });
+    // Free-tier models get overloaded (503). Retry across models.
+    let reply = "";
+    let lastStatus = 0;
+    for (const model of ["gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-flash-lite-latest"]) {
+      for (let attempt = 0; attempt < 2 && !reply; attempt++) {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
+          { method: "POST", headers: { "Content-Type": "application/json" }, body: payload },
+        );
+        lastStatus = res.status;
+        if (res.ok) {
+          const data = await res.json();
+          reply =
+            data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("").trim() ?? "";
+        } else if (res.status !== 503 && res.status !== 429) {
+          break;
+        }
+        if (!reply) await new Promise((r) => setTimeout(r, 800));
+      }
+      if (reply) break;
+    }
+    if (!reply) throw new Error(`gemini ${lastStatus}`);
     return NextResponse.json({ reply });
   } catch (e) {
     console.error("chat receptionist failed", e);
