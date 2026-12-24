@@ -70,23 +70,22 @@ export async function POST(req: Request) {
     // Free-tier models get overloaded (503). Retry across models.
     let reply = "";
     let lastStatus = 0;
-    for (const model of ["gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-flash-lite-latest"]) {
-      for (let attempt = 0; attempt < 2 && !reply; attempt++) {
+    for (const model of ["gemini-2.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"]) {
+      try {
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
-          { method: "POST", headers: { "Content-Type": "application/json" }, body: payload },
+          { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, signal: AbortSignal.timeout(9000) },
         );
         lastStatus = res.status;
         if (res.ok) {
           const data = await res.json();
           reply =
             data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("").trim() ?? "";
-        } else if (res.status !== 503 && res.status !== 429) {
-          break;
+          if (reply) break;
         }
-        if (!reply) await new Promise((r) => setTimeout(r, 800));
+      } catch {
+        lastStatus = 0; // timeout/network: try next model
       }
-      if (reply) break;
     }
     if (!reply) throw new Error(`gemini ${lastStatus}`);
     return NextResponse.json({ reply });
