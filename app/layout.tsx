@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
@@ -27,7 +28,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-NG" className={`${bricolage.variable} h-full`}>
-      <body className="flex min-h-full flex-col bg-bg font-sans text-ink">{children}</body>
+      <body className="flex min-h-full flex-col bg-bg font-sans text-ink">{children}<Analytics /></body>
     </html>
   );
 }
