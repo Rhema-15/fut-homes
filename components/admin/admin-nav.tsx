@@ -13,6 +13,7 @@ const PRIMARY = [
   { href: "/admin/payments", label: "Payments" },
 ];
 const MORE = [
+  { href: "/admin/it-applications", label: "IT applications" },
   { href: "/admin/import", label: "Import from chat" },
   { href: "/admin/availability", label: "Availability check" },
   { href: "/admin/logins", label: "Agent logins", ownerOnly: true },

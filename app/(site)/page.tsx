@@ -158,6 +158,17 @@ export default async function HomePage() {
 
       <section className="flex flex-col gap-4 px-[18px] pt-7 pb-8">
         <SafetyWarning />
+        <div className="sticker flex items-center gap-3 rounded-[18px] bg-sticker-yellow p-4">
+          <span className="flex-1 text-[17px] leading-[21px] font-extrabold">
+            Going for IT? Your room can earn while you are away.
+          </span>
+          <Link
+            href="/it-rooms"
+            className="flex-none rounded-[12px] border-2 border-ink bg-white px-3.5 py-2.5 text-sm font-extrabold text-ink"
+          >
+            Rent it out
+          </Link>
+        </div>
         <div className="flex items-center gap-3 rounded-[18px] border-2 border-ink bg-brand-700 p-4 text-white">
           <span className="flex-1 text-[17px] leading-[21px] font-extrabold">Got rooms near FUT? List them free.</span>
           <Link

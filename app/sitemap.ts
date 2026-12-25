@@ -14,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/how-it-works`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${BASE}/for-agents`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${BASE}/refunds`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${BASE}/it-rooms`, changeFrequency: "weekly", priority: 0.7 },
     // Location searches students type into Google.
     ...["gk", "bosso", "dama", "gidan_mangoro", "gidan_painti"].map((loc) => ({
       url: `${BASE}/rooms?location=${loc}`,
