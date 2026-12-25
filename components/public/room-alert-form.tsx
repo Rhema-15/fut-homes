@@ -1,0 +1,131 @@
+"use client";
+
+import { useActionState } from "react";
+import { submitRoomAlert, type AlertFormState } from "@/app/(site)/rooms/alert-actions";
+import { LOCATIONS } from "@/lib/locations";
+import { BUDGETS, ROOM_TYPES, formatNaira } from "@/lib/options";
+
+const initial: AlertFormState = { error: null };
+
+const input =
+  "h-12 w-full rounded-md border border-control-border bg-white px-3 text-base font-normal text-ink";
+
+// "Not seeing your room? Tell us what you want." Prefilled from the
+// student's current search when there is one. No account needed.
+export default function RoomAlertForm({
+  defaultLocation,
+  defaultType,
+  defaultMax,
+}: {
+  defaultLocation?: string | null;
+  defaultType?: string | null;
+  defaultMax?: number | null;
+}) {
+  const [state, formAction, pending] = useActionState(submitRoomAlert, initial);
+
+  if (state.done) {
+    return (
+      <div className="sticker flex flex-col gap-1.5 rounded-[22px] bg-sticker-mint p-[18px]">
+        <h2 className="text-[20px] leading-6 font-extrabold tracking-[-0.02em]">You&apos;re on the list. ✅</h2>
+        <p className="text-sm leading-5 font-medium">
+          When a room that matches what you want is listed, we&apos;ll email you the link.
+          First to see it, first to inspect.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="sticker flex flex-col gap-3 rounded-[22px] bg-sticker-yellow p-[18px]">
+      <div className="flex flex-col gap-1.5">
+        <h2 className="text-[20px] leading-6 font-extrabold tracking-[-0.02em]">
+          Not seeing your room? Tell us what you want.
+        </h2>
+        <p className="text-sm leading-5 font-medium">
+          Area, room type and budget. When a matching room is listed, we email you at once.
+          No account, 30 seconds.
+        </p>
+      </div>
+      <form action={formAction} className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2">
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Your name
+            <input name="name" required autoComplete="name" placeholder="e.g. Aisha Bello" className={input} />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            WhatsApp number
+            <input
+              name="whatsapp"
+              required
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="0803 123 4567"
+              className={input}
+            />
+          </label>
+        </div>
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          Email (where the alert goes)
+          <input
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="you@example.com"
+            className={input}
+          />
+        </label>
+        <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-3">
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Area
+            <select name="location" defaultValue={defaultLocation ?? "any"} className={input}>
+              <option value="any">Anywhere near FUT</option>
+              {Object.entries(LOCATIONS).map(([id, loc]) => (
+                <option key={id} value={id}>
+                  {loc.full}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Room type
+            <select name="room_type" defaultValue={defaultType ?? "any"} className={input}>
+              <option value="any">Any type</option>
+              {Object.entries(ROOM_TYPES).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Highest budget / year
+            <select name="max_budget" defaultValue={defaultMax ? String(defaultMax) : ""} className={input}>
+              <option value="">Any budget</option>
+              {BUDGETS.map((b) => (
+                <option key={b} value={b}>
+                  Up to {formatNaira(b)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {state.error && (
+          <p role="alert" className="rounded-md border-2 border-ink bg-white px-3 py-2 text-sm font-semibold">
+            {state.error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={pending}
+          className="flex h-12 items-center justify-center rounded-md border-2 border-ink bg-brand-700 font-extrabold text-white disabled:opacity-60"
+        >
+          {pending ? "Saving…" : "Alert me when one lists"}
+        </button>
+        <p className="text-xs leading-4 font-medium">
+          Only room alerts to this email. Stop anytime from the link in every alert.
+        </p>
+      </form>
+    </div>
+  );
+}

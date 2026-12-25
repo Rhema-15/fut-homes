@@ -16,6 +16,7 @@ export const metadata: Metadata = {
 const TAG_LABEL: Record<string, string> = {
   payer: "Paid us",
   it_owner: "IT room owner",
+  room_seeker: "Room seeker",
 };
 
 export default async function ContactsPage({ searchParams }: PageProps<"/admin/contacts">) {

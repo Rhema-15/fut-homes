@@ -130,12 +130,12 @@ export function itRoomLink(listingId: string): string {
   return `https://${SITE}/r/${listingCode(listingId)}`;
 }
 
-function itHtml(title: string, body: string, cta?: { label: string; url: string }): string {
+function itHtml(title: string, body: string, cta?: { label: string; url: string }, subtitle = "Your IT room"): string {
   return `<!doctype html><html><body style="margin:0;background:#f3eeff;font-family:Arial,Helvetica,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3eeff;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:2px solid #160b33;border-radius:18px;overflow:hidden">
 <tr><td style="background:#5b2be0;padding:18px 20px;color:#ffffff"><div style="font-size:22px;font-weight:800">fut homes</div>
-<div style="font-size:13px;opacity:.9">Your IT room</div></td></tr>
+<div style="font-size:13px;opacity:.9">${esc(subtitle)}</div></td></tr>
 <tr><td style="padding:20px">
 <p style="margin:0 0 10px;font-size:18px;font-weight:800;color:#160b33">${esc(title)}</p>
 <div style="font-size:14px;line-height:1.55;color:#160b33">${body}</div>
@@ -229,6 +229,43 @@ export async function sendAdminItApplicationAlert(app: ItApplication): Promise<b
 <p><strong>${itRoomLine(app)}</strong></p>
 <p>Review it in admin, add your markup, then create the listing draft.</p>`,
       { label: "WhatsApp owner: received", url: wa },
+    ),
+  );
+}
+
+// ---- Room alerts ---------------------------------------------------------
+// A seeker asked to be told when a room like theirs is listed. Plain
+// params (not the RoomAlert type) so lib/room-alerts can import this
+// without a cycle.
+
+export async function sendRoomAlertEmail(input: {
+  to: string;
+  name: string | null;
+  want: string;
+  title: string;
+  place: string | null;
+  priceLabel: string;
+  inspectionFee: number | null;
+  link: string;
+  stopUrl: string | null;
+}): Promise<boolean> {
+  if (!input.to) return false;
+  const first = input.name?.trim().split(/\s+/)[0];
+  const inspection = input.inspectionFee
+    ? `Inspection is ${formatNaira(input.inspectionFee)}, paid through FUT Homes. `
+    : "";
+  return sendItEmail(
+    input.to,
+    `New room for you: ${input.title} · ${input.priceLabel} · FUT Homes`,
+    itHtml(
+      first ? `A room you asked for just listed, ${first}.` : "A room you asked for just listed.",
+      `<p>You asked FUT Homes for: <strong>${esc(input.want)}</strong>.</p>
+<p style="font-size:17px"><strong>${esc(input.title)}</strong>${input.place ? ` · ${esc(input.place)}` : ""}<br>
+<strong style="color:#5b2be0">${esc(input.priceLabel)}</strong></p>
+<p>Rooms like this go fast, so look now and book an inspection if it fits. ${inspection}Only pay through FUT Homes — never transfer money to an agent directly.</p>
+${input.stopUrl ? `<p style="font-size:12px;color:#4b3f6b">Found a room already? <a href="${input.stopUrl}" style="color:#5b2be0">Stop these alerts</a>.</p>` : ""}`,
+      { label: "See the room", url: input.link },
+      "Room alert",
     ),
   );
 }

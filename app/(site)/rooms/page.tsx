@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Icon } from "@/components/public/icons";
 import { ListingGrid } from "@/components/public/listing-card";
+import RoomAlertForm from "@/components/public/room-alert-form";
 import SearchForm from "@/components/public/search-form";
 import SortSelect from "@/components/public/sort-select";
 import { SafetyWarning } from "@/components/public/site-chrome";
@@ -58,6 +59,11 @@ export default async function RoomsPage({ searchParams }: PageProps<"/rooms">) {
       )}
 
       <section className="flex flex-col gap-4 px-[18px] pt-7 pb-8 min-[700px]:max-w-xl">
+        <RoomAlertForm
+          defaultLocation={filters.location}
+          defaultType={filters.type}
+          defaultMax={filters.max}
+        />
         <CantFind filters={filters} />
         <SafetyWarning />
       </section>

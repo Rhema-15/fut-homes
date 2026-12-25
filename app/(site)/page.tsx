@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { ListingGrid } from "@/components/public/listing-card";
+import RoomAlertForm from "@/components/public/room-alert-form";
 import SearchForm from "@/components/public/search-form";
 import { SafetyWarning } from "@/components/public/site-chrome";
 import { formatNaira, formatNairaShort, photoUrl } from "@/lib/options";
@@ -157,6 +158,7 @@ export default async function HomePage() {
       </section>
 
       <section className="flex flex-col gap-4 px-[18px] pt-7 pb-8">
+        <RoomAlertForm />
         <SafetyWarning />
         <div className="sticker flex items-center gap-3 rounded-[18px] bg-sticker-yellow p-4">
           <span className="flex-1 text-[17px] leading-[21px] font-extrabold">

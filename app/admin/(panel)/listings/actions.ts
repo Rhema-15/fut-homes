@@ -187,6 +187,14 @@ export async function createListing(_prev: FormState, formData: FormData): Promi
     return { error: saveError("photos", photoError.message) };
   }
 
+  // Created already published: email seekers whose want matches.
+  if (parsed.fields.is_published !== false) {
+    after(async () => {
+      const { notifyRoomAlerts } = await import("@/lib/room-alerts");
+      await notifyRoomAlerts(listing.id);
+    });
+  }
+
   // "Save & add another" opens a fresh form (the timestamp resets it).
   if (formData.get("after") === "new") {
     redirect(`/admin/listings/new?added=${Date.now()}${parsed.fields.agent_id ? `&agent=${parsed.fields.agent_id}` : ""}`);
@@ -234,6 +242,8 @@ export async function updateListing(id: string, _prev: FormState, formData: Form
     if (now?.is_published) {
       const { notifyItListed } = await import("@/lib/it-notify");
       await notifyItListed(id);
+      const { notifyRoomAlerts } = await import("@/lib/room-alerts");
+      await notifyRoomAlerts(id);
     }
   });
   redirect("/admin/listings");
@@ -283,10 +293,13 @@ export async function setListingPublished(id: string, isPublished: boolean, form
   let { error } = await supabase.from("listings").update({ is_published: true, admin_note: null }).eq("id", id);
   if (missingColumn(error)) ({ error } = await supabase.from("listings").update({ is_published: true }).eq("id", id));
   if (!error) {
-    // IT room just went live: email the owner their room link (once).
+    // Room just went live: email the IT owner (once) and any seekers
+    // whose want matches.
     after(async () => {
       const { notifyItListed } = await import("@/lib/it-notify");
       await notifyItListed(id);
+      const { notifyRoomAlerts } = await import("@/lib/room-alerts");
+      await notifyRoomAlerts(id);
     });
   }
   redirect(`/admin/listings/${id}`);
