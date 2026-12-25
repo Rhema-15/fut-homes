@@ -52,6 +52,25 @@ function Column({
     }
   }, [index, items.length]);
 
+  // Desktop: mouse wheel over a column steps one value per notch.
+  // The page must not scroll instead, so this is a non-passive listener.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    function onWheel(e: WheelEvent) {
+      e.preventDefault();
+      const dir = e.deltaY > 0 ? 1 : -1;
+      const next = Math.min(items.length - 1, Math.max(0, target.current + dir));
+      if (next !== target.current) {
+        target.current = next;
+        el?.scrollTo({ top: next * ITEM_H, behavior: "smooth" });
+        onPick(next);
+      }
+    }
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [items.length, onPick]);
+
   function handleScroll() {
     const el = ref.current;
     if (!el) return;
@@ -63,14 +82,43 @@ function Column({
   }
 
   return (
+    <div className={`relative ${wide ? "flex-[1.4]" : "flex-1"}`}>
+      <button
+        type="button"
+        aria-label={`Previous ${label}`}
+        onClick={() => {
+          const next = Math.max(0, target.current - 1);
+          if (next !== target.current) {
+            target.current = next;
+            ref.current?.scrollTo({ top: next * ITEM_H, behavior: "smooth" });
+            onPick(next);
+          }
+        }}
+        className="absolute inset-x-0 top-0 z-20 hidden h-6 items-center justify-center text-xs font-extrabold text-brand-700 hover:text-ink [@media(hover:hover)]:flex"
+      >
+        ▲
+      </button>
+      <button
+        type="button"
+        aria-label={`Next ${label}`}
+        onClick={() => {
+          const next = Math.min(items.length - 1, target.current + 1);
+          if (next !== target.current) {
+            target.current = next;
+            ref.current?.scrollTo({ top: next * ITEM_H, behavior: "smooth" });
+            onPick(next);
+          }
+        }}
+        className="absolute inset-x-0 bottom-0 z-20 hidden h-6 items-center justify-center text-xs font-extrabold text-brand-700 hover:text-ink [@media(hover:hover)]:flex"
+      >
+        ▼
+      </button>
     <div
       ref={ref}
       role="listbox"
       aria-label={label}
       onScroll={handleScroll}
-      className={`no-scrollbar relative h-[120px] snap-y snap-mandatory overflow-y-auto overscroll-contain ${
-        wide ? "flex-[1.4]" : "flex-1"
-      }`}
+      className="no-scrollbar relative h-[120px] snap-y snap-mandatory overflow-y-auto overscroll-contain"
       style={{ scrollbarWidth: "none" }}
     >
       <div style={{ height: ITEM_H }} aria-hidden />
@@ -80,7 +128,11 @@ function Column({
           type="button"
           role="option"
           aria-selected={i === index}
-          onClick={() => ref.current?.scrollTo({ top: i * ITEM_H, behavior: "smooth" })}
+          onClick={() => {
+            target.current = i;
+            ref.current?.scrollTo({ top: i * ITEM_H, behavior: "smooth" });
+            if (i !== index) onPick(i);
+          }}
           className={`flex w-full snap-center items-center justify-center text-base transition-colors ${
             i === index ? "font-extrabold text-ink" : "font-medium text-muted/60"
           }`}
@@ -90,6 +142,7 @@ function Column({
         </button>
       ))}
       <div style={{ height: ITEM_H }} aria-hidden />
+    </div>
     </div>
   );
 }
