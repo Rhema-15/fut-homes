@@ -3,7 +3,8 @@ import Link from "next/link";
 import RoomAlertForm from "@/components/public/room-alert-form";
 import { SafetyWarning } from "@/components/public/site-chrome";
 import { isLocation } from "@/lib/locations";
-import { BUDGETS, ROOM_TYPES, isOneOf } from "@/lib/options";
+import { BUDGETS, ROOM_TYPES, formatNaira, isOneOf } from "@/lib/options";
+import { searchListings } from "@/lib/public-data";
 
 export const metadata: Metadata = {
   title: "Request a room · FUT Homes",
@@ -20,6 +21,20 @@ export default async function RequestPage({ searchParams }: PageProps<"/request"
   const maxRaw = typeof sp.max === "string" ? Number(sp.max) : NaN;
   const max = (BUDGETS as readonly number[]).includes(maxRaw) ? maxRaw : null;
 
+  // If the link was pre-filled and rooms like that are already listed,
+  // say so up front. The form still takes their details for future alerts.
+  const matches =
+    location || type || max
+      ? (
+          await searchListings(
+            { location, campus: null, area: null, type, max, sort: "near" },
+            12,
+          ).catch(() => [])
+        )
+          .filter((r) => r.status === "available")
+          .slice(0, 3)
+      : [];
+
   return (
     <div className="mx-auto w-full max-w-5xl">
       <section className="flex flex-col gap-4 px-[18px] pt-7 pb-8 min-[700px]:max-w-xl">
@@ -32,6 +47,31 @@ export default async function RequestPage({ searchParams }: PageProps<"/request"
             listed, we alert you immediately — before it fills up.
           </p>
         </div>
+        {matches.length > 0 && (
+          <div className="sticker flex flex-col gap-2 rounded-[22px] bg-sticker-mint p-[18px]">
+            <p className="text-[17px] leading-6 font-extrabold">
+              Good news — {matches.length === 1 ? "a room like that is" : "rooms like that are"} already listed:
+            </p>
+            {matches.map((m) => (
+              <Link
+                key={m.id}
+                href={`/rooms/${m.id}`}
+                className="flex items-center justify-between gap-3 rounded-md border-2 border-ink bg-white px-3 py-2.5 text-sm font-bold"
+              >
+                <span className="min-w-0">
+                  {m.title}
+                  {m.area ? (
+                    <span className="block text-xs font-semibold text-muted">{m.area}</span>
+                  ) : null}
+                </span>
+                <span className="shrink-0">{formatNaira(m.price)}</span>
+              </Link>
+            ))}
+            <p className="text-xs leading-4 font-medium">
+              Still fill the form below and we will alert you when new ones list too.
+            </p>
+          </div>
+        )}
         <RoomAlertForm
           startOpen
           defaultLocation={location}

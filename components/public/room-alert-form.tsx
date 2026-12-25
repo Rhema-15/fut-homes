@@ -5,6 +5,7 @@ import { submitRoomAlert, type AlertFormState } from "@/app/(site)/rooms/alert-a
 import { LOCATIONS } from "@/lib/locations";
 import { BUDGETS, ROOM_TYPES, formatNaira } from "@/lib/options";
 import PushAlertButton from "@/components/public/push-alert-button";
+import Link from "next/link";
 
 const initial: AlertFormState = { error: null };
 
@@ -36,6 +37,29 @@ export default function RoomAlertForm({
           When a room that matches what you want is listed, we&apos;ll email you the link.
           First to see it, first to inspect.
         </p>
+        {state.matches && state.matches.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm leading-5 font-extrabold">
+              Good news — {state.matches.length === 1 ? "a room like that is" : "rooms like that are"} already listed:
+            </p>
+            {state.matches.map((m) => (
+              <Link
+                key={m.id}
+                href={`/rooms/${m.id}`}
+                className="flex items-center justify-between gap-3 rounded-md border-2 border-ink bg-white px-3 py-2.5 text-sm font-bold"
+              >
+                <span className="min-w-0">
+                  {m.title}
+                  {m.area ? <span className="block text-xs font-semibold text-muted">{m.area}</span> : null}
+                </span>
+                <span className="shrink-0">{formatNaira(m.price)}</span>
+              </Link>
+            ))}
+            <p className="text-xs leading-4 font-medium">
+              Your alert stays on either way, so you still hear about new ones.
+            </p>
+          </div>
+        )}
         {state.email && <PushAlertButton email={state.email} />}
       </div>
     );

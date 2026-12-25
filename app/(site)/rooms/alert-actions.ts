@@ -8,7 +8,13 @@ import { ROOM_TYPES, isOneOf, normalizeWhatsapp } from "@/lib/options";
 import { createClient } from "@/lib/supabase/server";
 import { secretClient } from "@/lib/supabase/admin";
 
-export type AlertFormState = { error: string | null; done?: boolean; email?: string };
+export type AlertMatch = { id: string; title: string; price: number; area: string | null };
+export type AlertFormState = {
+  error: string | null;
+  done?: boolean;
+  email?: string;
+  matches?: AlertMatch[];
+};
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -86,7 +92,31 @@ export async function submitRoomAlert(
   after(async () => {
     await upsertContact({ name, email, whatsapp, tag: "room_seeker", source: "room_alert" });
   });
-  return { error: null, done: true, email };
+
+  // Already-listed rooms that fit the want: show them now, while the
+  // alert stays on for future rooms (Rhema, 2026-12-25).
+  let matches: AlertMatch[] = [];
+  try {
+    const { searchListings } = await import("@/lib/public-data");
+    const found = await searchListings(
+      {
+        location,
+        campus: null,
+        area: null,
+        type: roomType as never,
+        max: maxBudget,
+        sort: "near",
+      },
+      12,
+    );
+    matches = found
+      .filter((r) => r.status === "available")
+      .slice(0, 3)
+      .map((r) => ({ id: r.id, title: r.title, price: r.price, area: r.area }));
+  } catch {
+    matches = [];
+  }
+  return { error: null, done: true, email, matches };
 }
 
 // Save a phone's push subscription against the seeker's email, so a
