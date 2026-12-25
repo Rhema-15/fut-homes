@@ -592,7 +592,18 @@ export async function finalizePayment(reference: string): Promise<Payment | null
       itOwner = await itApplicationForListing(paid.listing_id);
       if (itOwner) await notifyItOwner(itOwner, "paid");
     }
-    const [sent] = await Promise.all([sendReceiptEmail(paid), sendAdminPaymentAlert(paid, itOwner)]);
+    const { upsertContact } = await import("@/lib/contacts");
+    const [sent] = await Promise.all([
+      sendReceiptEmail(paid),
+      sendAdminPaymentAlert(paid, itOwner),
+      upsertContact({
+        name: paid.student_name,
+        email: paid.student_email,
+        whatsapp: paid.student_phone,
+        tag: "payer",
+        source: `payment:${paid.kind}`,
+      }),
+    ]);
     if (sent) {
       await secretClient().from("payments").update({ emailed_at: new Date().toISOString() }).eq("id", paid.id);
     }

@@ -5,7 +5,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/admin", "/agent", "/pay", "/receipt", "/api"],
+      disallow: ["/admin", "/agent", "/pay", "/receipt", "/api", "/unsubscribe"],
     },
     sitemap: "https://fut-homes.name.ng/sitemap.xml",
   };

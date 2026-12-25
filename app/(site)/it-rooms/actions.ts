@@ -172,7 +172,18 @@ export async function submitItApplication(
   after(async () => {
     const { sendAdminItApplicationAlert } = await import("@/lib/email");
     const { notifyItOwner } = await import("@/lib/it-notify");
-    await Promise.all([notifyItOwner(app, "received"), sendAdminItApplicationAlert(app)]);
+    const { upsertContact } = await import("@/lib/contacts");
+    await Promise.all([
+      notifyItOwner(app, "received"),
+      sendAdminItApplicationAlert(app),
+      upsertContact({
+        name: fullName,
+        email,
+        whatsapp,
+        tag: "it_owner",
+        source: "it_application",
+      }),
+    ]);
   });
   return { error: null, done: true };
 }
