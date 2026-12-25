@@ -17,13 +17,16 @@ export default function RoomAlertForm({
   defaultLocation,
   defaultType,
   defaultMax,
+  startOpen = false,
 }: {
   defaultLocation?: string | null;
   defaultType?: string | null;
   defaultMax?: number | null;
+  // The shareable /request page lands straight on the open form.
+  startOpen?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(submitRoomAlert, initial);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
 
   if (state.done) {
     return (
@@ -69,14 +72,16 @@ export default function RoomAlertForm({
             No account, 30 seconds.
           </p>
         </div>
-        <button
-          type="button"
-          aria-label="Close room alerts"
-          onClick={() => setOpen(false)}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-white text-base font-extrabold"
-        >
-          ✕
-        </button>
+        {!startOpen && (
+          <button
+            type="button"
+            aria-label="Close room alerts"
+            onClick={() => setOpen(false)}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-white text-base font-extrabold"
+          >
+            ✕
+          </button>
+        )}
       </div>
       <form action={formAction} className="flex flex-col gap-3">
         <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2">
