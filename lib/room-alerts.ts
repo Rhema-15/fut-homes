@@ -4,6 +4,7 @@ import { sendRoomAlertEmail } from "@/lib/email";
 import { LOCATIONS, isLocation, whereLabel, type LocationId } from "@/lib/locations";
 import { ROOM_TYPES, formatNaira, isOneOf, listingCode, rentUnit } from "@/lib/options";
 import { secretClient } from "@/lib/supabase/admin";
+import { sendPushToEmails } from "@/lib/push";
 
 // Room alerts: seekers say what they want; when a matching room is
 // published they get one email about it. No signups. Matching mirrors
@@ -188,6 +189,24 @@ export async function notifyRoomAlerts(listingId: string): Promise<void> {
       failed += results.filter((r) => !r).length;
     }
     console.log(`room alerts for ${listingCode(room.id)}: ${sent} sent, ${failed} failed`);
+
+    // Phone buzz for seekers who allowed notifications. Same matched
+    // list, same once-per-room rule (todo already excludes anyone
+    // notified about this room). Never breaks publish or email.
+    const typeLabel =
+      room.room_type && isOneOf(ROOM_TYPES, room.room_type) ? ROOM_TYPES[room.room_type] : "Room";
+    const push = await sendPushToEmails(
+      todo.map((a) => a.email),
+      {
+        title: "New room for you",
+        body: `${typeLabel} in ${place} — ${formatNaira(room.price!)}${rentUnit(room.rent_months, true)}. Tap to see it.`,
+        url: link,
+        tag: `room-${listingCode(room.id)}`,
+      },
+    );
+    if (push.sent || push.failed) {
+      console.log(`room alert push for ${listingCode(room.id)}: ${push.sent} sent, ${push.failed} failed`);
+    }
   } catch (e) {
     console.warn("room alerts skipped:", e instanceof Error ? e.message : e);
   }

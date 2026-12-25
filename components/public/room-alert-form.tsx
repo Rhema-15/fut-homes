@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { submitRoomAlert, type AlertFormState } from "@/app/(site)/rooms/alert-actions";
 import { LOCATIONS } from "@/lib/locations";
 import { BUDGETS, ROOM_TYPES, formatNaira } from "@/lib/options";
+import PushAlertButton from "@/components/public/push-alert-button";
 
 const initial: AlertFormState = { error: null };
 
@@ -31,6 +32,7 @@ export default function RoomAlertForm({
           When a room that matches what you want is listed, we&apos;ll email you the link.
           First to see it, first to inspect.
         </p>
+        {state.email && <PushAlertButton email={state.email} />}
       </div>
     );
   }

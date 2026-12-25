@@ -8,7 +8,7 @@ import { ROOM_TYPES, isOneOf, normalizeWhatsapp } from "@/lib/options";
 import { createClient } from "@/lib/supabase/server";
 import { secretClient } from "@/lib/supabase/admin";
 
-export type AlertFormState = { error: string | null; done?: boolean };
+export type AlertFormState = { error: string | null; done?: boolean; email?: string };
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -86,5 +86,45 @@ export async function submitRoomAlert(
   after(async () => {
     await upsertContact({ name, email, whatsapp, tag: "room_seeker", source: "room_alert" });
   });
-  return { error: null, done: true };
+  return { error: null, done: true, email };
+}
+
+// Save a phone's push subscription against the seeker's email, so a
+// matching room can buzz their phone as well as email them. Called
+// from the "Want a phone buzz too?" button after they allow
+// notifications. SQL 022 must have run; failure just means email only.
+export async function savePushSubscription(input: {
+  email: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}): Promise<{ ok: boolean }> {
+  const email = (input.email ?? "").trim().toLowerCase();
+  const endpoint = (input.endpoint ?? "").trim();
+  const p256dh = (input.p256dh ?? "").trim();
+  const auth = (input.auth ?? "").trim();
+  if (
+    !EMAIL_RE.test(email) ||
+    email.length > 160 ||
+    !endpoint.startsWith("https://") ||
+    endpoint.length > 1000 ||
+    !p256dh ||
+    p256dh.length > 300 ||
+    !auth ||
+    auth.length > 300
+  ) {
+    return { ok: false };
+  }
+  try {
+    const db = secretClient();
+    const { error } = await db.from("push_subscriptions").upsert(
+      { email, endpoint, p256dh, auth, updated_at: new Date().toISOString() },
+      { onConflict: "endpoint" },
+    );
+    if (error) throw error;
+    return { ok: true };
+  } catch (e) {
+    console.warn("push subscription save failed:", e instanceof Error ? e.message : e);
+    return { ok: false };
+  }
 }
