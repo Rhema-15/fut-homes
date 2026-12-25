@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import DateSlidePicker, { parseYmd, toYmd } from "@/components/public/date-slide-picker";
+import DatePicker, { parseYmd, toYmd } from "@/components/public/date-picker";
 import { AMENITIES } from "@/lib/amenities";
 import { compressImage, videoStills, type ImageResult } from "@/lib/compress-image";
 import { MAX_VIDEO_BYTES, compressVideo } from "@/lib/compress-video";
@@ -323,7 +323,7 @@ export default function ItRoomForm() {
         </label>
         <div className="flex flex-col gap-2">
           <span className="text-sm font-semibold">Available from</span>
-          <DateSlidePicker
+          <DatePicker
             name="available_from"
             label="Available from"
             min={today}
@@ -345,11 +345,11 @@ export default function ItRoomForm() {
               }))
             }
           />
-          <span className={hint}>Slide each column. The middle row is your date. It cannot be in the past.</span>
+          <span className={hint}>Tap the date to open the calendar. It cannot be in the past.</span>
         </div>
         <div className="flex flex-col gap-2">
           <span className="text-sm font-semibold">Available till</span>
-          <DateSlidePicker
+          <DatePicker
             name="available_till"
             label="Available till"
             min={fields.available_from}
