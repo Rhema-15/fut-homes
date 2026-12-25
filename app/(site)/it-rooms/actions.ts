@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "crypto";
+import { after } from "next/server";
 import { cleanAmenities } from "@/lib/amenities";
 import { text } from "@/lib/form-utils";
 import { isLocation } from "@/lib/locations";
@@ -54,6 +55,7 @@ export async function submitItApplication(
   formData: FormData,
 ): Promise<ItFormState> {
   const fullName = text(formData, "full_name");
+  const email = text(formData, "email").toLowerCase();
   const whatsapp = normalizeWhatsapp(text(formData, "whatsapp"));
   const levelDepartment = text(formData, "level_department");
   const roomType = text(formData, "room_type");
@@ -83,6 +85,9 @@ export async function submitItApplication(
 
   if (fullName.length < 2) return { error: "Enter your full name." };
   if (!whatsapp) return { error: "Enter a valid WhatsApp number, like 0803 123 4567." };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 160) {
+    return { error: "Enter a valid email address. We email you about your room." };
+  }
   if (!isOneOf(ROOM_TYPES, roomType)) return { error: "Pick your room type." };
   if (!isLocation(location)) return { error: "Pick where the room is (location)." };
   if (area.length < 2) return { error: "Enter the area, for example Talba Road." };
@@ -101,8 +106,7 @@ export async function submitItApplication(
   }
   if (videoPath && !VIDEO_PATH.test(videoPath)) return { error: "That video did not upload properly. Try again." };
 
-  const supabase = await createClient();
-  const { error } = await supabase.from("it_applications").insert({
+  const row = {
     full_name: fullName.slice(0, 120),
     whatsapp,
     level_department: levelDepartment ? levelDepartment.slice(0, 120) : null,
@@ -114,13 +118,36 @@ export async function submitItApplication(
     available_from: from,
     available_till: till,
     amenities,
-    caretaker_permission: caretaker,
-    belongings,
+    caretaker_permission: caretaker as "yes" | "not_yet",
+    belongings: belongings as "moved_out" | "locked_corner",
     notes: notes ? notes.slice(0, 1000) : null,
     photo_paths: photos,
     video_path: videoPath || null,
     video_seconds: videoPath && videoSeconds > 0 ? videoSeconds : null,
-  });
+  };
+  // Server insert (secret client) so we get the new id back for the
+  // notification flags; falls back to the public insert if unavailable.
+  let db;
+  try {
+    db = secretClient();
+  } catch {
+    db = await createClient();
+  }
+  let { data: inserted, error } = await db
+    .from("it_applications")
+    .insert({ ...row, email })
+    .select("id")
+    .maybeSingle();
+  if (error && (error.code === "42703" || error.code === "PGRST204")) {
+    // Migration 019 not run yet: keep the email in the notes so it is
+    // not lost, and still send the received email below.
+    console.warn("it_applications.email missing; saved in notes. Run SQL 019.");
+    ({ data: inserted, error } = await db
+      .from("it_applications")
+      .insert({ ...row, notes: [row.notes, `Email: ${email}`].filter(Boolean).join(" · ") })
+      .select("id")
+      .maybeSingle());
+  }
 
   if (error) {
     console.error("IT application insert failed:", error.code, error.message);
@@ -133,5 +160,19 @@ export async function submitItApplication(
     }
     return { error: "Your application could not be sent. Check your connection and try again." };
   }
+  // Received email to the owner + alert to FUT Homes, after responding.
+  const app = {
+    id: (inserted as { id?: string } | null)?.id ?? "",
+    ...row,
+    email,
+    status: "new" as const,
+    listing_id: null,
+    created_at: new Date().toISOString(),
+  };
+  after(async () => {
+    const { sendAdminItApplicationAlert } = await import("@/lib/email");
+    const { notifyItOwner } = await import("@/lib/it-notify");
+    await Promise.all([notifyItOwner(app, "received"), sendAdminItApplicationAlert(app)]);
+  });
   return { error: null, done: true };
 }

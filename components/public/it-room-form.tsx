@@ -119,7 +119,7 @@ export default function ItRoomForm() {
       <div className="sticker flex flex-col gap-3 rounded-[18px] bg-sticker-mint p-5">
         <h2 className="text-[22px] leading-7 font-extrabold">Application received. Thank you.</h2>
         <p className="text-slate">
-          We have everything we need. FUT Homes will review your room and message you on WhatsApp.
+          We have everything we need. FUT Homes will review your room and message you on WhatsApp and by email.
           Please do not rent the room to anyone else until you hear from us.
         </p>
         <a
@@ -144,6 +144,11 @@ export default function ItRoomForm() {
           WhatsApp number
           <input name="whatsapp" required inputMode="tel" autoComplete="tel" placeholder="0803 123 4567" className={input} />
           <span className={hint}>We will message you on this number about your room.</span>
+        </label>
+        <label className={label}>
+          Email address
+          <input name="email" type="email" required autoComplete="email" placeholder="e.g. amina@gmail.com" className={input} />
+          <span className={hint}>We email you when we receive your application, when your room is listed, and when someone pays.</span>
         </label>
         <label className={label}>
           Level and department (optional)

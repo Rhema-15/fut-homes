@@ -2,6 +2,7 @@
 
 import { isLocation } from "@/lib/locations";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { type FormState, pathList, saveError, text, videoPath } from "@/lib/form-utils";
 import { CAMPUSES, ROOM_TYPES, isOneOf, normalizeWhatsapp } from "@/lib/options";
@@ -228,6 +229,13 @@ export async function updateListing(id: string, _prev: FormState, formData: Form
     }
   }
 
+  after(async () => {
+    const { data: now } = await supabase.from("listings").select("is_published").eq("id", id).maybeSingle();
+    if (now?.is_published) {
+      const { notifyItListed } = await import("@/lib/it-notify");
+      await notifyItListed(id);
+    }
+  });
   redirect("/admin/listings");
 }
 
@@ -274,6 +282,13 @@ export async function setListingPublished(id: string, isPublished: boolean, form
   if (missing.length) redirect(`/admin/listings/${id}?missing=${encodeURIComponent(missing.join(", "))}`);
   let { error } = await supabase.from("listings").update({ is_published: true, admin_note: null }).eq("id", id);
   if (missingColumn(error)) ({ error } = await supabase.from("listings").update({ is_published: true }).eq("id", id));
+  if (!error) {
+    // IT room just went live: email the owner their room link (once).
+    after(async () => {
+      const { notifyItListed } = await import("@/lib/it-notify");
+      await notifyItListed(id);
+    });
+  }
   redirect(`/admin/listings/${id}`);
 }
 

@@ -7,11 +7,14 @@ import {
   CARETAKER_LABEL,
   IT_STATUS_LABEL,
   formatItDate,
+  itWhatsappMessage,
   type ItApplication,
 } from "@/lib/it-rooms";
 import { LOCATIONS, isLocation } from "@/lib/locations";
 import { ROOM_TYPES, formatNaira, formatWhatsapp, isOneOf, photoUrl, videoUrl } from "@/lib/options";
 import { createClient } from "@/lib/supabase/server";
+import { whatsappLink } from "@/lib/contact";
+import { listingCode } from "@/lib/options";
 import { createItListingDraft, setItStatus } from "./actions";
 
 export const instant = false;
@@ -119,6 +122,12 @@ export default async function ItApplicationsPage({
                       </a>
                     </dd>
                   </div>
+                  {app.email && (
+                    <div>
+                      <dt className="inline font-semibold">Email: </dt>
+                      <dd className="inline"><a className="underline" href={`mailto:${app.email}`}>{app.email}</a></dd>
+                    </div>
+                  )}
                   <div>
                     <dt className="inline font-semibold">Available: </dt>
                     <dd className="inline">
@@ -176,7 +185,25 @@ export default async function ItApplicationsPage({
                   <video src={videoUrl(app.video_path)} controls preload="metadata" className="w-full max-w-md rounded-md bg-black" />
                 )}
 
+                {(app.emailed_received_at || app.emailed_listed_at || app.emailed_paid_at) && (
+                  <p className="text-neutral-500">
+                    Emailed:{[app.emailed_received_at && " received", app.emailed_listed_at && " · listed", app.emailed_paid_at && " · paid"].filter(Boolean).join("")}
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <a href={whatsappLink(app.whatsapp, itWhatsappMessage(app, "received"))} target="_blank" rel="noopener noreferrer" className="rounded-md bg-green-700 px-3 py-2 font-medium text-white">
+                    WhatsApp: received
+                  </a>
+                  {app.listing_id && (
+                    <>
+                      <a href={whatsappLink(app.whatsapp, itWhatsappMessage(app, "listed", `https://fut-homes.name.ng/r/${listingCode(app.listing_id)}`))} target="_blank" rel="noopener noreferrer" className="rounded-md bg-green-700 px-3 py-2 font-medium text-white">
+                        WhatsApp: listed
+                      </a>
+                      <a href={whatsappLink(app.whatsapp, itWhatsappMessage(app, "paid"))} target="_blank" rel="noopener noreferrer" className="rounded-md bg-green-700 px-3 py-2 font-medium text-white">
+                        WhatsApp: paid
+                      </a>
+                    </>
+                  )}
                   {app.listing_id ? (
                     <Link
                       href={`/admin/listings/${app.listing_id}`}
