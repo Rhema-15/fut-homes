@@ -32,6 +32,34 @@ function todayYmd() {
   const now = new Date();
   return toYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function friendlyDate(ymd: string) {
+  const p = parseYmd(ymd);
+  return p ? `${p.d} ${MONTHS[p.m - 1]} ${p.y}` : ymd;
+}
+// Live summary under the date pickers so the student sees the time
+// frame they are setting, exact calendar months + remaining days,
+// e.g. "1 Mar 2027 → 1 Sep 2027 · 6 months" (never "about" — Rhema).
+function timeframe(from: string, till: string) {
+  const a = parseYmd(from);
+  const b = parseYmd(till);
+  if (!a || !b) return null;
+  const start = new Date(a.y, a.m - 1, a.d);
+  const end = new Date(b.y, b.m - 1, b.d);
+  if (end <= start) return `${friendlyDate(from)} → ${friendlyDate(till)}`;
+  // Whole calendar months from start, then remaining days.
+  let months = (b.y - a.y) * 12 + (b.m - a.m);
+  let anchor = new Date(a.y, a.m - 1 + months, a.d);
+  if (anchor > end) {
+    months -= 1;
+    anchor = new Date(a.y, a.m - 1 + months, a.d);
+  }
+  const days = Math.round((end.getTime() - anchor.getTime()) / 86400000);
+  const parts: string[] = [];
+  if (months > 0) parts.push(`${months} month${months === 1 ? "" : "s"}`);
+  if (days > 0 || months === 0) parts.push(`${days} day${days === 1 ? "" : "s"}`);
+  return `${friendlyDate(from)} → ${friendlyDate(till)} · ${parts.join(", ")}`;
+}
 const initial: ItFormState = { error: null };
 const input =
   "h-12 rounded-md border border-control-border bg-white px-3 text-base font-normal w-full";
@@ -330,6 +358,11 @@ export default function ItRoomForm() {
           />
           <span className={hint}>Around 6 months later is normal. Longer is fine too.</span>
         </div>
+        {timeframe(fields.available_from, fields.available_till) && (
+          <p aria-live="polite" className="rounded-md border border-control-border bg-brand-50 px-3 py-2 text-sm font-semibold">
+            {timeframe(fields.available_from, fields.available_till)}
+          </p>
+        )}
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-semibold">Has your caretaker or landlord agreed?</legend>
           {[

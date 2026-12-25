@@ -4,14 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-// IT rooms promotion popup: shows once when a visitor enters the site,
-// whatever they came for. Dismissing (X, "No thanks", or tapping Apply)
-// is remembered for 7 days. Never on /it-rooms itself or admin (this
-// only mounts in the public layout). People who already applied never
-// see it again.
-const DISMISSED_KEY = "futhomes:it-promo-dismissed-at";
+// IT rooms promotion popup: shows once per browser session when a
+// visitor enters the site, whatever they came for (Rhema's retest:
+// 7-day quiet period meant it never came back). Dismissing (X, "No
+// thanks", or tapping Apply) hides it for that session only — a new
+// visit shows it again. Never on /it-rooms itself or admin (this only
+// mounts in the public layout). People who already applied never see
+// it again (permanent, localStorage).
+const DISMISSED_KEY = "futhomes:it-promo-dismissed";
 const APPLIED_KEY = "futhomes:it-applied";
-const QUIET_DAYS = 7;
 
 export default function ItPromoPopup() {
   const pathname = usePathname();
@@ -21,8 +22,7 @@ export default function ItPromoPopup() {
     if (pathname?.startsWith("/it-rooms")) return;
     try {
       if (localStorage.getItem(APPLIED_KEY)) return;
-      const dismissedAt = Number(localStorage.getItem(DISMISSED_KEY) ?? 0);
-      if (dismissedAt && Date.now() - dismissedAt < QUIET_DAYS * 24 * 60 * 60 * 1000) return;
+      if (sessionStorage.getItem(DISMISSED_KEY)) return;
     } catch {
       return; // storage blocked: don't nag
     }
@@ -33,7 +33,7 @@ export default function ItPromoPopup() {
   function dismiss() {
     setShow(false);
     try {
-      localStorage.setItem(DISMISSED_KEY, String(Date.now()));
+      sessionStorage.setItem(DISMISSED_KEY, "1");
     } catch {
       /* ignore */
     }
