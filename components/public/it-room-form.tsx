@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import DateSlidePicker, { parseYmd, toYmd } from "@/components/public/date-slide-picker";
 import { AMENITIES } from "@/lib/amenities";
 import { compressImage, videoStills, type ImageResult } from "@/lib/compress-image";
 import { MAX_VIDEO_BYTES, compressVideo } from "@/lib/compress-video";
@@ -11,6 +12,26 @@ import { createClient } from "@/lib/supabase/client";
 import { itUploadUrls, submitItApplication, type ItFormState } from "@/app/(site)/it-rooms/actions";
 
 const MAX_PHOTOS = 8;
+const DRAFT_KEY = "futhomes:it-application-draft";
+
+type Draft = {
+  full_name: string; whatsapp: string; email: string; level_department: string;
+  room_type: string; location: string; area: string; lodge_name: string;
+  price_6_months: string; available_from: string; available_till: string;
+  amenities: string[]; caretaker_permission: string; belongings: string; notes: string;
+  photoPaths: string[]; videoPath: string; videoSeconds: number;
+};
+
+function defaultDates() {
+  const now = new Date();
+  const from = toYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  const tillDate = new Date(now.getFullYear(), now.getMonth() + 6, now.getDate());
+  return { from, till: toYmd(tillDate.getFullYear(), tillDate.getMonth() + 1, tillDate.getDate()) };
+}
+function todayYmd() {
+  const now = new Date();
+  return toYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+}
 const initial: ItFormState = { error: null };
 const input =
   "h-12 rounded-md border border-control-border bg-white px-3 text-base font-normal w-full";
@@ -23,9 +44,58 @@ const hint = "text-xs font-normal text-muted";
 export default function ItRoomForm() {
   const [state, formAction, pending] = useActionState(submitItApplication, initial);
   const form = useRef<HTMLFormElement>(null);
+  // Every field is controlled and the draft is kept in sessionStorage:
+  // picking a video on a low-memory phone can reload the page, and
+  // React resets uncontrolled fields after a server response — either
+  // way the student must not lose everything they typed (Rhema's test).
+  const dates = defaultDates();
+  const [fields, setFields] = useState<Omit<Draft, "photoPaths" | "videoPath" | "videoSeconds">>({
+    full_name: "", whatsapp: "", email: "", level_department: "",
+    room_type: "", location: "", area: "", lodge_name: "",
+    price_6_months: "", available_from: dates.from, available_till: dates.till,
+    amenities: [], caretaker_permission: "", belongings: "", notes: "",
+  });
   const [photoPaths, setPhotoPaths] = useState<string[]>([]);
   const [videoPath, setVideoPath] = useState("");
   const [videoSeconds, setVideoSeconds] = useState(0);
+  const restored = useRef(false);
+
+  useEffect(() => {
+    // Restoring the saved draft is syncing from an external system
+    // (sessionStorage); it must run after mount to avoid hydration mismatch.
+    try {
+      const raw = sessionStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const d = JSON.parse(raw) as Partial<Draft>;
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setFields((cur) => ({ ...cur, ...d, amenities: Array.isArray(d.amenities) ? d.amenities : [] }));
+        if (Array.isArray(d.photoPaths)) setPhotoPaths(d.photoPaths.slice(0, MAX_PHOTOS));
+        if (typeof d.videoPath === "string") setVideoPath(d.videoPath);
+        if (typeof d.videoSeconds === "number") setVideoSeconds(d.videoSeconds);
+      }
+    } catch { /* no draft */ }
+    restored.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!restored.current || state.done) return;
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...fields, photoPaths, videoPath, videoSeconds }));
+    } catch { /* storage full/blocked: controlled state still holds */ }
+  }, [fields, photoPaths, videoPath, videoSeconds, state.done]);
+
+  useEffect(() => {
+    if (state.done) {
+      try {
+        sessionStorage.removeItem(DRAFT_KEY);
+        localStorage.setItem("futhomes:it-applied", "1");
+      } catch { /* ignore */ }
+    }
+  }, [state.done]);
+
+  const set = (key: keyof typeof fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setFields((cur) => ({ ...cur, [key]: e.target.value }));
+  const today = todayYmd();
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const uploading = uploadStatus !== null;
@@ -138,21 +208,21 @@ export default function ItRoomForm() {
         <legend className="mb-1 text-lg font-extrabold">About you</legend>
         <label className={label}>
           Full name
-          <input name="full_name" required autoComplete="name" placeholder="e.g. Amina Bello" className={input} />
+          <input name="full_name" required value={fields.full_name} onChange={set("full_name")} autoComplete="name" placeholder="e.g. Amina Bello" className={input} />
         </label>
         <label className={label}>
           WhatsApp number
-          <input name="whatsapp" required inputMode="tel" autoComplete="tel" placeholder="0803 123 4567" className={input} />
+          <input name="whatsapp" required value={fields.whatsapp} onChange={set("whatsapp")} inputMode="tel" autoComplete="tel" placeholder="0803 123 4567" className={input} />
           <span className={hint}>We will message you on this number about your room.</span>
         </label>
         <label className={label}>
           Email address
-          <input name="email" type="email" required autoComplete="email" placeholder="e.g. amina@gmail.com" className={input} />
+          <input name="email" type="email" required value={fields.email} onChange={set("email")} autoComplete="email" placeholder="e.g. amina@gmail.com" className={input} />
           <span className={hint}>We email you when we receive your application, when your room is listed, and when someone pays.</span>
         </label>
         <label className={label}>
           Level and department (optional)
-          <input name="level_department" placeholder="e.g. 400L Computer Science" className={input} />
+          <input name="level_department" value={fields.level_department} onChange={set("level_department")} placeholder="e.g. 400L Computer Science" className={input} />
         </label>
       </fieldset>
 
@@ -161,7 +231,7 @@ export default function ItRoomForm() {
         <div className="grid grid-cols-2 gap-3">
           <label className={label}>
             Room type
-            <select name="room_type" required defaultValue="" className={input}>
+            <select name="room_type" required value={fields.room_type} onChange={set("room_type")} className={input}>
               <option value="" disabled>Choose</option>
               {Object.entries(ROOM_TYPES).map(([value, text]) => (
                 <option key={value} value={value}>{text}</option>
@@ -170,7 +240,7 @@ export default function ItRoomForm() {
           </label>
           <label className={label}>
             Location
-            <select name="location" required defaultValue="" className={input}>
+            <select name="location" required value={fields.location} onChange={set("location")} className={input}>
               <option value="" disabled>Choose</option>
               {Object.entries(LOCATIONS).map(([value, loc]) => (
                 <option key={value} value={value}>{loc.full}</option>
@@ -180,11 +250,11 @@ export default function ItRoomForm() {
         </div>
         <label className={label}>
           Area
-          <input name="area" required placeholder="e.g. Talba Road" className={input} />
+          <input name="area" required value={fields.area} onChange={set("area")} placeholder="e.g. Talba Road" className={input} />
         </label>
         <label className={label}>
           Lodge name (optional)
-          <input name="lodge_name" placeholder="e.g. Peace Lodge" className={input} />
+          <input name="lodge_name" value={fields.lodge_name} onChange={set("lodge_name")} placeholder="e.g. Peace Lodge" className={input} />
         </label>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-semibold">What is inside? Tick all that apply</legend>
@@ -194,7 +264,21 @@ export default function ItRoomForm() {
                 key={value}
                 className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-control-border bg-white px-3 text-sm has-[:checked]:border-[1.5px] has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50"
               >
-                <input type="checkbox" name="amenities" value={value} className="h-4 w-4 accent-brand-700" />
+                <input
+                  type="checkbox"
+                  name="amenities"
+                  value={value}
+                  checked={fields.amenities.includes(value)}
+                  onChange={(e) =>
+                    setFields((cur) => ({
+                      ...cur,
+                      amenities: e.target.checked
+                        ? [...cur.amenities, value]
+                        : cur.amenities.filter((a) => a !== value),
+                    }))
+                  }
+                  className="h-4 w-4 accent-brand-700"
+                />
                 {text}
               </label>
             ))}
@@ -206,18 +290,45 @@ export default function ItRoomForm() {
         <legend className="mb-1 text-lg font-extrabold">The deal</legend>
         <label className={label}>
           Your price for the 6 months (₦)
-          <input name="price_6_months" required inputMode="numeric" placeholder="e.g. 150,000" className={input} />
+          <input name="price_6_months" required value={fields.price_6_months} onChange={set("price_6_months")} inputMode="numeric" placeholder="e.g. 150,000" className={input} />
           <span className={hint}>This is what you want to receive. FUT Homes adds its own fee on top for the student.</span>
         </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className={label}>
-            Available from
-            <input name="available_from" type="date" required className={input} />
-          </label>
-          <label className={label}>
-            Available till
-            <input name="available_till" type="date" required className={input} />
-          </label>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-semibold">Available from</span>
+          <DateSlidePicker
+            name="available_from"
+            label="Available from"
+            min={today}
+            value={fields.available_from < today ? today : fields.available_from}
+            onChange={(v) =>
+              setFields((cur) => ({
+                ...cur,
+                available_from: v,
+                // Keep till after from: nudge it to 6 months later if needed.
+                available_till:
+                  cur.available_till > v
+                    ? cur.available_till
+                    : (() => {
+                        const p = parseYmd(v);
+                        if (!p) return cur.available_till;
+                        const t = new Date(p.y, p.m - 1 + 6, p.d);
+                        return toYmd(t.getFullYear(), t.getMonth() + 1, t.getDate());
+                      })(),
+              }))
+            }
+          />
+          <span className={hint}>Slide each column. The middle row is your date. It cannot be in the past.</span>
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-semibold">Available till</span>
+          <DateSlidePicker
+            name="available_till"
+            label="Available till"
+            min={fields.available_from}
+            value={fields.available_till}
+            onChange={(v) => setFields((cur) => ({ ...cur, available_till: v }))}
+          />
+          <span className={hint}>Around 6 months later is normal. Longer is fine too.</span>
         </div>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-semibold">Has your caretaker or landlord agreed?</legend>
@@ -229,7 +340,7 @@ export default function ItRoomForm() {
               key={value}
               className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-control-border bg-white px-3 has-[:checked]:border-[1.5px] has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50"
             >
-              <input type="radio" name="caretaker_permission" value={value} required className="h-4 w-4 accent-brand-700" />
+              <input type="radio" name="caretaker_permission" value={value} required checked={fields.caretaker_permission === value} onChange={set("caretaker_permission")} className="h-4 w-4 accent-brand-700" />
               {text}
             </label>
           ))}
@@ -244,7 +355,7 @@ export default function ItRoomForm() {
               key={value}
               className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-control-border bg-white px-3 has-[:checked]:border-[1.5px] has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50"
             >
-              <input type="radio" name="belongings" value={value} required className="h-4 w-4 accent-brand-700" />
+              <input type="radio" name="belongings" value={value} required checked={fields.belongings === value} onChange={set("belongings")} className="h-4 w-4 accent-brand-700" />
               {text}
             </label>
           ))}
@@ -253,6 +364,8 @@ export default function ItRoomForm() {
           Anything else we should know? (optional)
           <textarea
             name="notes"
+            value={fields.notes}
+            onChange={set("notes")}
             rows={3}
             placeholder="e.g. Bed and wardrobe stay. Light is good. Room is on the ground floor."
             className="w-full rounded-md border border-control-border bg-white px-3 py-2 text-base font-normal"

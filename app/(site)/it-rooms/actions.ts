@@ -94,6 +94,11 @@ export async function submitItApplication(
   if (!price || price <= 0) return { error: "Enter your price for the 6 months." };
   if (price > 5_000_000) return { error: "That price looks too high for 6 months. Check it and try again." };
   if (!dateOk(from) || !dateOk(till)) return { error: "Pick the dates the room is available from and till." };
+  // No past start dates (today in Minna). No cap on how far till can be.
+  const todayLagos = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date());
+  if (from < todayLagos) {
+    return { error: "The available-from date cannot be in the past. Slide it to today or later." };
+  }
   if (till <= from) return { error: "The till date must be after the from date." };
   if (!["yes", "not_yet"].includes(caretaker)) {
     return { error: "Tell us if your caretaker or landlord has agreed." };

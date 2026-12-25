@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { submitRoomAlert, type AlertFormState } from "@/app/(site)/rooms/alert-actions";
 import { LOCATIONS } from "@/lib/locations";
 import { BUDGETS, ROOM_TYPES, formatNaira } from "@/lib/options";
@@ -23,6 +23,7 @@ export default function RoomAlertForm({
   defaultMax?: number | null;
 }) {
   const [state, formAction, pending] = useActionState(submitRoomAlert, initial);
+  const [open, setOpen] = useState(false);
 
   if (state.done) {
     return (
@@ -37,16 +38,45 @@ export default function RoomAlertForm({
     );
   }
 
+  // Compact by default (newsletter style): one small bar, tap to open
+  // the form. The full form crowded the page (Rhema's test).
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="sticker flex w-full items-center justify-between gap-3 rounded-[18px] bg-sticker-yellow px-4 py-3 text-left"
+      >
+        <span className="text-[15px] leading-5 font-extrabold tracking-[-0.01em]">
+          🔔 Not seeing your room? Get alerts
+        </span>
+        <span className="shrink-0 rounded-md border-2 border-ink bg-white px-3 py-1.5 text-sm font-extrabold">
+          Tap here
+        </span>
+      </button>
+    );
+  }
+
   return (
     <div className="sticker flex flex-col gap-3 rounded-[22px] bg-sticker-yellow p-[18px]">
-      <div className="flex flex-col gap-1.5">
-        <h2 className="text-[20px] leading-6 font-extrabold tracking-[-0.02em]">
-          Not seeing your room? Tell us what you want.
-        </h2>
-        <p className="text-sm leading-5 font-medium">
-          Area, room type and budget. When a matching room is listed, we email you at once.
-          No account, 30 seconds.
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1.5">
+          <h2 className="text-[20px] leading-6 font-extrabold tracking-[-0.02em]">
+            Not seeing your room? Tell us what you want.
+          </h2>
+          <p className="text-sm leading-5 font-medium">
+            Area, room type and budget. When a matching room is listed, we email you at once.
+            No account, 30 seconds.
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Close room alerts"
+          onClick={() => setOpen(false)}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-white text-base font-extrabold"
+        >
+          ✕
+        </button>
       </div>
       <form action={formAction} className="flex flex-col gap-3">
         <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2">
