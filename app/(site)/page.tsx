@@ -123,6 +123,26 @@ export default async function HomePage() {
         )}
       </section>
 
+      <section className="px-[18px] pt-7">
+        <div className="sticker flex items-center gap-3 rounded-[18px] bg-sticker-mint p-4">
+          <span className="flex flex-1 flex-col gap-1">
+            <span className="text-[17px] leading-[21px] font-extrabold">
+              A room you can afford alone is hard. Split it with the right person.
+            </span>
+            <span className="text-sm leading-[18px] font-medium">
+              Tell us your budget and area — we match you by hand with another student and
+              introduce you on WhatsApp.
+            </span>
+          </span>
+          <Link
+            href="/roommates"
+            className="flex-none rounded-[12px] border-2 border-ink bg-white px-3.5 py-2.5 text-sm font-extrabold text-ink"
+          >
+            Find a roommate
+          </Link>
+        </div>
+      </section>
+
       {areas.length > 0 && (
         <section className="flex flex-col gap-2.5 px-[18px] pt-7" aria-labelledby="areas-title">
           <h2 id="areas-title" className="text-[22px] leading-[26px] font-extrabold tracking-[-0.03em]">

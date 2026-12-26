@@ -42,6 +42,9 @@ export function SiteFooter() {
           <Link href="/how-it-works#safety" className="underline-offset-4 hover:underline">
             Safety tips
           </Link>
+          <Link href="/roommates" className="underline-offset-4 hover:underline">
+            Find a roommate
+          </Link>
           <Link href="/for-agents" className="underline-offset-4 hover:underline">
             For agents
           </Link>

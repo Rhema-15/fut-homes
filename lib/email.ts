@@ -269,3 +269,55 @@ ${input.stopUrl ? `<p style="font-size:12px;color:#4b3f6b">Found a room already?
     ),
   );
 }
+
+// ---- Roommate matching ----------------------------------------------------
+// Plain params (not the RoommateApplication type) so this file does not
+// need another import; lib/roommates holds the shared shape.
+
+export async function sendAdminRoommateAlert(input: {
+  name: string;
+  whatsapp: string;
+  email: string | null;
+  summary: string;
+  notes: string | null;
+}): Promise<boolean> {
+  const to = process.env.ADMIN_EMAIL || "futmxhomes@gmail.com";
+  const wa = whatsappLink(
+    input.whatsapp,
+    `Hello ${input.name.trim().split(/\s+/)[0]}, this is FUT Homes. You asked us to find you a roommate. We are looking through the students who applied and will introduce you on WhatsApp once we find someone who fits your budget and area.`,
+  );
+  return sendItEmail(
+    to,
+    `New roommate application: ${input.name}`,
+    itHtml(
+      "New roommate application",
+      `<p><strong>${esc(input.name)}</strong> · ${esc(input.whatsapp)}${input.email ? ` · ${esc(input.email)}` : ""}</p>
+<p><strong>${esc(input.summary)}</strong></p>
+${input.notes ? `<p>Note: ${esc(input.notes)}</p>` : ""}
+<p>Review it in admin under Roommates, check the suggested matches, then introduce them on WhatsApp.</p>`,
+      { label: "WhatsApp student: received", url: wa },
+      "Roommate matching",
+    ),
+  );
+}
+
+export async function sendRoommateConfirmation(input: {
+  to: string;
+  name: string;
+  summary: string;
+}): Promise<boolean> {
+  if (!input.to) return false;
+  const first = input.name.trim().split(/\s+/)[0];
+  return sendItEmail(
+    input.to,
+    "We received your roommate application · FUT Homes",
+    itHtml(
+      `Thank you, ${first}. Application received.`,
+      `<p>You asked FUT Homes to find you a roommate:</p><p><strong>${esc(input.summary)}</strong></p>
+<p>We match students by hand — real people, not an algorithm. When we find someone who fits your budget, area and lifestyle, we will introduce you both on WhatsApp. Your details are never public and are only shared with a matched student after you both agree.</p>
+<p>Found a roommate already, or your budget changed? Reply to this email or message us on WhatsApp so we can update your application.</p>`,
+      { label: "See shared rooms open now", url: `https://${SITE}/roommates` },
+      "Roommate matching",
+    ),
+  );
+}

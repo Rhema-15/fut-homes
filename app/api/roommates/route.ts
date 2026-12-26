@@ -1,0 +1,147 @@
+import { NextResponse, after } from "next/server";
+import { isLocation, LOCATIONS } from "@/lib/locations";
+import { formatNaira, isOneOf, normalizeWhatsapp } from "@/lib/options";
+import {
+  CLEANLINESS_OPTIONS,
+  GENDERS,
+  LEVELS,
+  ROOM_TYPE_PREFS,
+  SLEEP_OPTIONS,
+  SOCIAL_OPTIONS,
+  STUDY_OPTIONS,
+} from "@/lib/roommates";
+import { createClient } from "@/lib/supabase/server";
+import { secretClient } from "@/lib/supabase/admin";
+
+// Roommate application submit. The form posts JSON here; we validate,
+// save to roommate_applications, then (after responding) alert FUT
+// Homes, confirm to the student if they gave an email, and add them
+// to the contacts list.
+
+// Basic rate limit: 5 applications per IP per hour. In-memory, so it
+// resets when the server restarts — enough to stop casual spam; the
+// database checks and admin review catch the rest.
+const hits = new Map<string, number[]>();
+function rateLimited(ip: string): boolean {
+  const now = Date.now();
+  const recent = (hits.get(ip) ?? []).filter((t) => now - t < 3_600_000);
+  recent.push(now);
+  hits.set(ip, recent);
+  return recent.length > 5;
+}
+
+const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+export async function POST(req: Request) {
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip") ||
+    "unknown";
+  if (rateLimited(ip)) {
+    return NextResponse.json(
+      { error: "Too many applications from this connection. Please wait a while, or message us on WhatsApp." },
+      { status: 429 },
+    );
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "bad request" }, { status: 400 });
+  }
+
+  const name = str(body.name);
+  const whatsapp = normalizeWhatsapp(str(body.whatsapp));
+  const email = str(body.email).toLowerCase();
+  const gender = str(body.gender);
+  const level = str(body.level);
+  const budgetDigits = str(body.budget).replace(/\D/g, "");
+  const budget = budgetDigits ? Number(budgetDigits) : 0;
+  const location = str(body.location);
+  const roomTypePref = str(body.room_type_pref) || "any";
+  const sleep = str(body.sleep);
+  const study = str(body.study);
+  const cleanliness = str(body.cleanliness);
+  const social = str(body.social);
+  const notes = str(body.notes);
+  const consent = body.consent === true;
+
+  const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
+  if (name.length < 2) return bad("Enter your name.");
+  if (!whatsapp) return bad("Enter a valid WhatsApp number, like 0803 123 4567.");
+  if (email && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 160)) {
+    return bad("That email does not look right. Fix it, or leave it blank.");
+  }
+  if (!isOneOf(GENDERS, gender)) return bad("Tell us if you are male or female — matching is same-gender.");
+  if (level && !(LEVELS as readonly string[]).includes(level)) return bad("Pick your level, or leave it blank.");
+  if (!budget || budget <= 0) return bad("Enter your budget per year — what you can pay for your share.");
+  if (budget > 5_000_000) return bad("That budget looks too high for one share. Check it and try again.");
+  if (location !== "anywhere" && !isLocation(location)) return bad("Pick your preferred area, or Anywhere.");
+  if (!isOneOf(ROOM_TYPE_PREFS, roomTypePref)) return bad("Pick the kind of room you want to share.");
+  if (!isOneOf(SLEEP_OPTIONS, sleep)) return bad("Tell us your sleep style.");
+  if (!isOneOf(STUDY_OPTIONS, study)) return bad("Tell us your study style.");
+  if (!isOneOf(CLEANLINESS_OPTIONS, cleanliness)) return bad("Tell us your cleanliness style.");
+  if (!isOneOf(SOCIAL_OPTIONS, social)) return bad("Tell us your social style.");
+  if (!consent) {
+    return bad("Please tick the box so we can contact you and introduce you to a matched student.");
+  }
+
+  const row = {
+    name: name.slice(0, 120),
+    whatsapp,
+    email: email || null,
+    gender,
+    level: level || null,
+    budget,
+    location,
+    room_type_pref: roomTypePref,
+    sleep,
+    study,
+    cleanliness,
+    social,
+    notes: notes ? notes.slice(0, 1000) : null,
+  };
+
+  // Server insert (secret client) so we get the new id back; falls
+  // back to the public insert-only policy if unavailable.
+  let db;
+  try {
+    db = secretClient();
+  } catch {
+    db = await createClient();
+  }
+  const { error } = await db.from("roommate_applications").insert(row);
+  if (error) {
+    console.error("Roommate application insert failed:", error.code, error.message);
+    // Table not created yet (migration 023 not run): stay friendly.
+    if (error.code === "42P01" || error.code === "PGRST205" || /roommate_applications/.test(error.message)) {
+      return NextResponse.json(
+        {
+          error:
+            "Roommate matching is not open just yet. Please message us on WhatsApp and we will take your details there.",
+        },
+        { status: 503 },
+      );
+    }
+    return NextResponse.json(
+      { error: "Your application could not be sent. Check your connection and try again." },
+      { status: 500 },
+    );
+  }
+
+  const locationLabel = location === "anywhere" ? "Anywhere" : LOCATIONS[location].full;
+  const summary = `${GENDERS[gender]}${level ? ` · ${level}` : ""} · ${formatNaira(budget)}/year share · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}`;
+  after(async () => {
+    const { sendAdminRoommateAlert, sendRoommateConfirmation } = await import("@/lib/email");
+    const { upsertContact } = await import("@/lib/contacts");
+    await Promise.all([
+      sendAdminRoommateAlert({ name, whatsapp, email: email || null, summary, notes: row.notes }),
+      email ? sendRoommateConfirmation({ to: email, name, summary }) : Promise.resolve(false),
+      // Contacts are keyed by email, so this only lands when one was given.
+      upsertContact({ name, email: email || null, whatsapp, tag: "roommate-seeker", source: "roommate-form" }),
+    ]);
+  });
+
+  return NextResponse.json({ ok: true });
+}

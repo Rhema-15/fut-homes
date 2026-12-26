@@ -1,0 +1,322 @@
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import Link from "next/link";
+import { LOCATIONS, isLocation } from "@/lib/locations";
+import { formatNaira, formatWhatsapp, isOneOf } from "@/lib/options";
+import { whatsappLink } from "@/lib/contact";
+import {
+  CLEANLINESS_OPTIONS,
+  GENDERS,
+  ROOMMATE_STATUS_LABEL,
+  ROOM_TYPE_PREFS,
+  SLEEP_OPTIONS,
+  SOCIAL_OPTIONS,
+  STUDY_OPTIONS,
+  roommateWhatsappMessage,
+  suggestedMatches,
+  type RoommateApplication,
+  type RoommateStatus,
+} from "@/lib/roommates";
+import { createClient } from "@/lib/supabase/server";
+import { pairRoommates, saveRoommateNote, setRoommateStatus } from "./actions";
+
+export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Roommates · FUT Homes admin",
+  robots: { index: false },
+};
+
+const STATUS_STYLE: Record<RoommateStatus, string> = {
+  new: "bg-amber-100 text-amber-800",
+  matched: "bg-green-100 text-green-800",
+  closed: "bg-neutral-200 text-neutral-600",
+};
+
+const FILTERS: { id: RoommateStatus | "all"; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "new", label: "Looking" },
+  { id: "matched", label: "Matched" },
+  { id: "closed", label: "Closed" },
+];
+
+function locationLabel(app: RoommateApplication): string {
+  if (app.location === "anywhere") return "Anywhere";
+  return isLocation(app.location) ? LOCATIONS[app.location].full : app.location;
+}
+
+function labelOf(options: Record<string, string>, value: string): string {
+  return isOneOf(options, value) ? options[value] : value;
+}
+
+export default async function RoommatesAdminPage({
+  searchParams,
+}: PageProps<"/admin/roommates">) {
+  await connection();
+  const sp = await searchParams;
+  const filterRaw = String(sp.status ?? "all");
+  const filter = FILTERS.some((f) => f.id === filterRaw) ? filterRaw : "all";
+  const supabase = await createClient();
+  const [{ data, error }, { data: cheapest }] = await Promise.all([
+    supabase
+      .from("roommate_applications")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(300),
+    // Cheapest shared room, for the budget side of suggestions. Shared
+    // listings are priced per person's share, so the room total a pair
+    // must reach is twice the cheapest share.
+    supabase
+      .from("listings")
+      .select("price")
+      .eq("room_type", "shared")
+      .eq("status", "available")
+      .eq("is_published", true)
+      .order("price", { ascending: true })
+      .limit(1),
+  ]);
+  const applications = (data ?? []) as RoommateApplication[];
+  const cheapestSharedTotal =
+    cheapest && cheapest.length > 0 ? Number(cheapest[0].price) * 2 : null;
+  const byId = new Map(applications.map((a) => [a.id, a]));
+  const counts = {
+    all: applications.length,
+    new: applications.filter((a) => a.status === "new").length,
+    matched: applications.filter((a) => a.status === "matched").length,
+    closed: applications.filter((a) => a.status === "closed").length,
+  };
+  const visible = filter === "all" ? applications : applications.filter((a) => a.status === filter);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="text-2xl font-semibold">Roommates</h1>
+        <p className="mt-1 text-sm text-neutral-500">
+          Students looking for someone to split a room with. Match by hand, introduce on WhatsApp.
+          {counts.new > 0 ? ` ${counts.new} looking.` : ""}
+        </p>
+      </div>
+
+      {String(sp.error ?? "") === "pair" && (
+        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-semibold text-red-800">
+          That pairing could not be made. Both students must still be looking and the same gender.
+        </p>
+      )}
+
+      <nav className="flex flex-wrap gap-2" aria-label="Filter by status">
+        {FILTERS.map((f) => (
+          <Link
+            key={f.id}
+            href={f.id === "all" ? "/admin/roommates" : `/admin/roommates?status=${f.id}`}
+            className={`rounded-full px-3 py-1.5 text-sm font-medium ${
+              filter === f.id ? "bg-neutral-900 text-white" : "border border-neutral-300"
+            }`}
+          >
+            {f.label} ({counts[f.id]})
+          </Link>
+        ))}
+      </nav>
+
+      {error ? (
+        <p className="rounded-md bg-amber-50 p-3 text-sm">
+          Roommate matching is not set up in the database yet. Run{" "}
+          <strong>supabase/migrations/023_roommate_applications.sql</strong> in Supabase (SQL
+          Editor → New query → paste → Run), then reload.
+        </p>
+      ) : applications.length === 0 ? (
+        <p className="text-neutral-600">
+          No applications yet. Share the link:{" "}
+          <Link href="/roommates" className="underline">fut-homes.name.ng/roommates</Link>
+        </p>
+      ) : visible.length === 0 ? (
+        <p className="text-neutral-600">No applications with this status.</p>
+      ) : (
+        <ul className="flex flex-col gap-4">
+          {visible.map((app) => {
+            const partner = app.matched_with ? byId.get(app.matched_with) : null;
+            const suggestions = suggestedMatches(app, applications, cheapestSharedTotal);
+            const openOthers = applications.filter(
+              (o) => o.id !== app.id && o.status === "new" && o.gender === app.gender,
+            );
+            return (
+              <li key={app.id} className="flex flex-col gap-3 rounded-lg border border-neutral-200 p-4 text-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-base font-semibold">
+                    {app.name} · {GENDERS[app.gender]}
+                    {app.level ? ` · ${app.level}` : ""}
+                  </span>
+                  <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[app.status]}`}>
+                    {ROOMMATE_STATUS_LABEL[app.status]}
+                    {partner ? ` with ${partner.name}` : ""}
+                  </span>
+                </div>
+
+                <p className="text-lg font-semibold">
+                  {formatNaira(app.budget)}{" "}
+                  <span className="text-sm font-normal text-neutral-500">
+                    /year share · {locationLabel(app)} · {labelOf(ROOM_TYPE_PREFS, app.room_type_pref)}
+                  </span>
+                </p>
+
+                <dl className="grid grid-cols-1 gap-1 text-neutral-700 sm:grid-cols-2">
+                  <div>
+                    <dt className="inline font-semibold">WhatsApp: </dt>
+                    <dd className="inline">
+                      <a
+                        className="underline"
+                        href={whatsappLink(app.whatsapp, roommateWhatsappMessage(app))}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {formatWhatsapp(app.whatsapp)}
+                      </a>
+                    </dd>
+                  </div>
+                  {app.email && (
+                    <div>
+                      <dt className="inline font-semibold">Email: </dt>
+                      <dd className="inline">
+                        <a className="underline" href={`mailto:${app.email}`}>{app.email}</a>
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt className="inline font-semibold">Sleep: </dt>
+                    <dd className="inline">{labelOf(SLEEP_OPTIONS, app.sleep)}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold">Study: </dt>
+                    <dd className="inline">{labelOf(STUDY_OPTIONS, app.study)}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold">Cleanliness: </dt>
+                    <dd className="inline">{labelOf(CLEANLINESS_OPTIONS, app.cleanliness)}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold">Social: </dt>
+                    <dd className="inline">{labelOf(SOCIAL_OPTIONS, app.social)}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold">Applied: </dt>
+                    <dd className="inline">{new Date(app.created_at).toLocaleDateString("en-NG")}</dd>
+                  </div>
+                </dl>
+                {app.notes && (
+                  <p className="text-neutral-700">
+                    <span className="font-semibold">Note: </span>
+                    {app.notes}
+                  </p>
+                )}
+
+                {app.status === "new" && (
+                  <div className="rounded-md bg-neutral-50 p-3">
+                    <p className="font-semibold">Suggested matches</p>
+                    {suggestions.length === 0 ? (
+                      <p className="mt-1 text-neutral-600">
+                        No fit yet — needs the same gender, a compatible area, and budgets within
+                        40% of each other
+                        {cheapestSharedTotal
+                          ? ` or adding up to ${formatNaira(cheapestSharedTotal)} (cheapest shared room total)`
+                          : ""}
+                        .
+                      </p>
+                    ) : (
+                      <ul className="mt-1 flex flex-col gap-1.5">
+                        {suggestions.map((s) => (
+                          <li key={s.app.id} className="flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              <strong>{s.app.name}</strong>
+                              {s.app.level ? ` · ${s.app.level}` : ""} · {formatNaira(s.app.budget)}/yr ·{" "}
+                              {locationLabel(s.app)} · together {formatNaira(s.combinedBudget)} ·{" "}
+                              {s.score}/4 lifestyle ({s.matchedOn.join(", ") || "none"})
+                            </span>
+                            <form action={pairRoommates.bind(null, app.id)}>
+                              <input type="hidden" name="partner_id" value={s.app.id} />
+                              <button
+                                type="submit"
+                                className="rounded-md bg-green-700 px-3 py-1.5 font-medium text-white"
+                              >
+                                Pair them
+                              </button>
+                            </form>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <a
+                    href={whatsappLink(app.whatsapp, roommateWhatsappMessage(app))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-md bg-green-700 px-3 py-2 font-medium text-white"
+                  >
+                    WhatsApp student
+                  </a>
+                  {app.status === "new" && openOthers.length > 0 && (
+                    <form action={pairRoommates.bind(null, app.id)} className="flex items-center gap-2">
+                      <select
+                        name="partner_id"
+                        required
+                        defaultValue=""
+                        aria-label={`Pair ${app.name} with`}
+                        className="h-10 rounded-md border border-neutral-300 px-2"
+                      >
+                        <option value="" disabled>
+                          Pair with…
+                        </option>
+                        {openOthers.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.name} · {formatNaira(o.budget)} · {locationLabel(o)}
+                          </option>
+                        ))}
+                      </select>
+                      <button type="submit" className="rounded-md bg-neutral-900 px-3 py-2 font-medium text-white">
+                        Pair
+                      </button>
+                    </form>
+                  )}
+                  {app.status !== "matched" && (
+                    <form action={setRoommateStatus.bind(null, app.id, "matched")}>
+                      <button type="submit" className="rounded-md border border-neutral-300 px-3 py-2 font-medium">
+                        Mark matched
+                      </button>
+                    </form>
+                  )}
+                  {app.status !== "closed" && (
+                    <form action={setRoommateStatus.bind(null, app.id, "closed")}>
+                      <button type="submit" className="rounded-md border border-neutral-300 px-3 py-2 font-medium text-red-700">
+                        Close
+                      </button>
+                    </form>
+                  )}
+                  {app.status !== "new" && (
+                    <form action={setRoommateStatus.bind(null, app.id, "new")}>
+                      <button type="submit" className="rounded-md border border-neutral-300 px-3 py-2 font-medium">
+                        Back to looking
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                <form action={saveRoommateNote.bind(null, app.id)} className="flex items-center gap-2">
+                  <input
+                    name="admin_note"
+                    defaultValue={app.admin_note ?? ""}
+                    placeholder="Private note (only admin sees this)"
+                    className="h-10 min-w-0 flex-1 rounded-md border border-neutral-300 px-2"
+                  />
+                  <button type="submit" className="rounded-md border border-neutral-300 px-3 py-2 font-medium">
+                    Save note
+                  </button>
+                </form>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

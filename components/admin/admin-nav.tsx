@@ -14,6 +14,7 @@ const PRIMARY = [
 ];
 const MORE = [
   { href: "/admin/it-applications", label: "IT applications" },
+  { href: "/admin/roommates", label: "Roommates" },
   { href: "/admin/contacts", label: "Contacts" },
   { href: "/admin/alerts", label: "Room alerts" },
   { href: "/admin/import", label: "Import from chat" },
