@@ -37,7 +37,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
   return (
     <Link
       href={`/rooms/${listing.id}`}
-      className={"sticker flex gap-3 rounded-lg bg-white p-2.5 text-ink " + (taken ? "opacity-70" : "")}
+      className={"sticker flex h-full gap-3 rounded-lg bg-white p-2.5 text-ink " + (taken ? "opacity-70" : "")}
     >
       <span className="relative h-24 w-24 flex-none overflow-hidden rounded-md bg-brand-50">
         {cover && (
@@ -67,7 +67,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
         <span className="truncate text-sm leading-[18px] font-medium text-muted">
           {[placeLabel(listing), distance ?? (listing.campus === "bosso" ? "Near Bosso" : "Near GK")].filter(Boolean).join(" · ")}
         </span>
-        <span className="mt-0.5 flex flex-wrap gap-1.5">
+        <span className="mt-0.5 mb-2 flex flex-wrap gap-1.5">
           <span
             className={
               "rounded-full px-2 py-px text-xs leading-4 font-bold " +
@@ -94,7 +94,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
         </span>
         <span
           className={
-            "mt-1.5 self-start rounded-[10px] border-2 border-ink px-2.5 py-0.5 text-base leading-5 font-extrabold " +
+            "mt-auto self-start whitespace-nowrap rounded-[10px] border-2 border-ink px-2.5 py-0.5 pt-0.5 text-base leading-5 font-extrabold [margin-top:auto] " +
             sticker.bg +
             " " +
             sticker.tilt +
