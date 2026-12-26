@@ -51,7 +51,7 @@ export default async function HomePage() {
   // "Fresh this week" only when rooms really were uploaded this week;
   // otherwise the same section honestly says "Latest rooms".
   const freshRooms = rooms.filter((r) => uploadedWithin(r, 7));
-  const showcase = (freshRooms.length > 0 ? freshRooms : rooms).slice(0, 4);
+  const showcase = (freshRooms.length > 0 ? freshRooms : rooms).slice(0, 6);
   const showcaseTitle = freshRooms.length > 0 ? "Fresh this week" : "Latest rooms";
 
   return (

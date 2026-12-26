@@ -5,9 +5,9 @@ import { BADGE_LABEL, badgeLevel } from "@/lib/agent-checks";
 import {
   ROOM_TYPES,
   confirmedShort,
-  formatWalkShort,
   formatDuration,
   formatNaira,
+  formatWalkShort,
   isPartial,
   photoUrl,
   rentMonths,
@@ -15,48 +15,73 @@ import {
 } from "@/lib/options";
 import { AMENITIES } from "@/lib/amenities";
 
-// Price stickers rotate through the sticker colours so a list of rooms
-// doesn't look like a spreadsheet.
-const STICKERS = [
-  { bg: "bg-sticker-yellow", tilt: "-rotate-2" },
-  { bg: "bg-sticker-pink", tilt: "rotate-2" },
-  { bg: "bg-sticker-mint", tilt: "-rotate-1" },
-];
-
+// Store-style room card (researched 2026-12-26: Airbnb / Jumia / product
+// card anatomy). One card everywhere. Photo first at one ratio, ONE badge
+// on the photo, fixed text rows that truncate instead of wrapping, price
+// big and pinned to the bottom so every row lines up.
 function moveInTotal(listing: PublicListing): number | null {
   if (listing.agent_fee === null && listing.caution_fee === null) return null;
   return listing.price + (listing.agent_fee ?? 0) + (listing.caution_fee ?? 0);
 }
 
-// Compact card: small photo left, the facts right. Three fit on a phone
-// screen. The whole card is one tap target.
 export default function ListingCard({ listing, index = 0 }: { listing: PublicListing; index?: number }) {
   const taken = listing.status === "taken";
   const cover = listing.photos[0];
   const duration = listing.video_path ? formatDuration(listing.video_seconds) : null;
-  const distance = formatWalkShort(listing.distance_km, listing.campus);
+  const walk = formatWalkShort(listing.distance_km, listing.campus);
   const level = badgeLevel(listing.agent);
-  const sticker = STICKERS[index % STICKERS.length];
   const shared = listing.room_type === "shared";
+  const total = moveInTotal(listing);
+
+  // One badge only, strongest signal wins.
+  const badge = taken
+    ? { text: "Taken", cls: "bg-error text-white" }
+    : isPartial(listing.rent_months)
+      ? { text: `Only ${rentMonths(listing.rent_months)} months`, cls: "bg-error text-white" }
+      : confirmedShort(listing.confirmed_at)
+        ? { text: `✓ ${confirmedShort(listing.confirmed_at)}`, cls: "bg-sticker-mint text-ink" }
+        : level
+          ? { text: BADGE_LABEL[level], cls: level === "trusted" ? "bg-brand-700 text-white" : "bg-white text-brand-700" }
+          : null;
+
+  const meta = [
+    walk ?? (listing.campus === "bosso" ? "Near Bosso" : "Near GK"),
+    ...listing.amenities.slice(0, 2).map((a) => AMENITIES[a]),
+  ].join(" · ");
 
   return (
     <Link
       href={`/rooms/${listing.id}`}
-      className={"sticker flex h-full gap-3 rounded-lg bg-white p-2.5 text-ink " + (taken ? "opacity-70" : "")}
+      className={"sticker flex h-full flex-col overflow-hidden rounded-[18px] bg-white text-ink " + (taken ? "opacity-75" : "")}
     >
-      <span className="relative h-24 w-24 flex-none overflow-hidden rounded-md bg-brand-50">
+      <span className="relative block aspect-[4/3] flex-none border-b-2 border-ink bg-brand-50">
         {cover && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={photoUrl(cover)}
             alt=""
-            loading={index < 3 ? "eager" : "lazy"}
+            loading={index < 4 ? "eager" : "lazy"}
             decoding="async"
             className={"h-full w-full object-cover " + (taken ? "grayscale" : "")}
           />
         )}
+        {badge && (
+          <span
+            className={
+              "absolute top-2 left-2 max-w-[calc(100%-16px)] truncate rounded-full border-2 border-ink px-2.5 py-0.5 text-[11px] leading-4 font-extrabold sm:text-xs " +
+              badge.cls
+            }
+          >
+            {badge.text}
+          </span>
+        )}
+        {listing.photos.length > 1 && (
+          <span className="absolute top-2 right-2 rounded-full border-2 border-ink bg-white px-2 py-0.5 text-[11px] leading-4 font-bold">
+            {listing.photos.length} photos
+          </span>
+        )}
         {listing.video_path && !taken && (
-          <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-ink px-1.5 py-0.5 text-[11px] leading-4 font-bold text-white">
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] leading-4 font-bold text-white">
             <svg width="9" height="9" viewBox="0 0 24 24" aria-hidden="true">
               <polygon points="6 3 20 12 6 21 6 3" fill="currentColor" />
             </svg>
@@ -65,68 +90,36 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
         )}
       </span>
 
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
-        <span className="truncate text-[17px] leading-[21px] font-extrabold tracking-[-0.02em]">
+      <span className="flex min-w-0 flex-1 flex-col px-3 pt-2.5 pb-3 sm:px-3.5">
+        <span className={"flex items-center gap-1.5 text-xs leading-4 font-extrabold " + (taken ? "text-error" : "text-success")}>
+          <span className={"h-2 w-2 flex-none rounded-full " + (taken ? "bg-error" : "bg-success")} aria-hidden="true" />
+          {taken ? "Taken" : "Available"}
+        </span>
+        <span className="truncate pt-1 text-[15px] leading-5 font-extrabold tracking-[-0.02em] sm:text-[17px] sm:leading-[22px]">
           {ROOM_TYPES[listing.room_type]}
         </span>
-        <span className="truncate text-sm leading-[18px] font-medium text-muted">
-          {[placeLabel(listing), distance ?? (listing.campus === "bosso" ? "Near Bosso" : "Near GK")].filter(Boolean).join(" · ")}
-        </span>
-        <span className="mt-0.5 mb-2 flex flex-wrap gap-1.5">
-          <span
-            className={
-              "rounded-full px-2 py-px text-xs leading-4 font-bold " +
-              (taken ? "bg-error text-white" : "bg-success-50 text-success")
-            }
-          >
-            {taken ? "Taken" : "Available"}
+        <span className="truncate text-[13px] leading-[18px] font-semibold sm:text-sm">{placeLabel(listing)}</span>
+        <span className="truncate text-xs leading-4 font-medium text-muted">{meta}</span>
+        <span className="mt-auto pt-2.5">
+          <span className={"block truncate text-lg leading-6 font-extrabold tracking-[-0.02em] sm:text-[22px] sm:leading-7 " + (taken ? "line-through" : "")}>
+            {formatNaira(listing.price)}
+            <span className="text-xs font-bold text-muted">
+              {rentUnit(listing.rent_months)}
+              {shared ? " · your share" : ""}
+            </span>
           </span>
-          {!taken && isPartial(listing.rent_months) && (
-            <span className="rounded-full bg-error px-2 py-px text-xs leading-4 font-bold text-white">
-              Only {rentMonths(listing.rent_months)} months
-            </span>
-          )}
-          {level && (
-            <span
-              className={
-                "rounded-full px-2 py-px text-xs leading-4 font-bold " +
-                (level === "trusted" ? "bg-brand-700 text-white" : "bg-brand-50 text-brand-700")
-              }
-            >
-              {BADGE_LABEL[level]}
-            </span>
-          )}
-          {!taken && confirmedShort(listing.confirmed_at) && (
-            <span className="rounded-full border-[1.5px] border-ink bg-sticker-mint px-2 py-px text-xs leading-4 font-bold">
-              ✓ {confirmedShort(listing.confirmed_at)}
-            </span>
-          )}
-          {listing.amenities.slice(0, 2).map((a) => (
-            <span key={a} className="rounded-full border-[1.5px] border-ink px-2 py-px text-xs leading-4 font-bold">
-              {AMENITIES[a]}
-            </span>
-          ))}
-        </span>
-        {!taken && moveInTotal(listing) !== null && (
-          <span className="mt-auto mb-1.5 text-xs leading-4 font-bold text-muted">
-            Total to move in {formatNaira(moveInTotal(listing) as number)}
+          <span className="block truncate text-xs leading-4 font-bold text-muted">
+            {!taken && total !== null ? `Total to move in ${formatNaira(total)}` : "Inspection ₦3,000"}
           </span>
-        )}
-        <span
-          className={
-            "mt-auto self-start whitespace-nowrap rounded-[10px] border-2 border-ink px-2.5 py-0.5 pt-0.5 text-base leading-5 font-extrabold [margin-top:auto] " +
-            sticker.bg +
-            " " +
-            sticker.tilt +
-            (taken ? " line-through" : "")
-          }
-        >
-          {formatNaira(listing.price)}
-          <span className="text-xs font-bold">{rentUnit(listing.rent_months)}{shared ? " · your share" : ""}</span>
         </span>
       </span>
     </Link>
   );
+}
+
+// Same store card; kept as a named export for search results.
+export function LargeListingCard(props: { listing: PublicListing; index?: number }) {
+  return <ListingCard {...props} />;
 }
 
 export function AgentAvatar({ name, photo, size = 24 }: { name: string; photo: string | null; size?: number }) {
@@ -155,107 +148,12 @@ export function AgentAvatar({ name, photo, size = 24 }: { name: string; photo: s
   );
 }
 
-// Search results card: wide photo on top, price sticker over its edge,
-// facts and the first couple of "what's included" ticks below.
-// Taken rooms fall back to the compact card (greyed) so they take less space.
-export function LargeListingCard({ listing, index = 0 }: { listing: PublicListing; index?: number }) {
-  if (listing.status === "taken") return <ListingCard listing={listing} index={index} />;
-  const cover = listing.photos[0];
-  const duration = listing.video_path ? formatDuration(listing.video_seconds) : null;
-  const distance = formatWalkShort(listing.distance_km, listing.campus);
-  const level = badgeLevel(listing.agent);
-  const sticker = STICKERS[index % STICKERS.length];
-  const shared = listing.room_type === "shared";
-
+export function ListingGrid({ listings }: { listings: PublicListing[]; large?: boolean }) {
   return (
-    <Link href={`/rooms/${listing.id}`} className="sticker block overflow-hidden rounded-[22px] bg-white text-ink">
-      <span className="relative block h-[190px] border-b-2 border-ink bg-brand-50">
-        {cover && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={photoUrl(cover)}
-            alt=""
-            loading={index < 2 ? "eager" : "lazy"}
-            decoding="async"
-            className="h-full w-full object-cover"
-          />
-        )}
-        {listing.video_path && (
-          <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sticker-yellow px-2.5 py-0.5 text-xs leading-5 font-extrabold">
-            <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true">
-              <polygon points="6 3 20 12 6 21 6 3" fill="currentColor" />
-            </svg>
-            {duration ?? "Video"}
-          </span>
-        )}
-        {listing.photos.length > 1 && (
-          <span className="absolute top-2.5 right-2.5 rounded-full border-2 border-ink bg-white px-2 py-0.5 text-xs leading-5 font-bold">
-            {listing.photos.length} photos
-          </span>
-        )}
-        <span
-          className={
-            "absolute right-3 -bottom-[18px] rounded-[12px] border-2 border-ink px-3 py-1 text-[20px] leading-6 font-extrabold " +
-            sticker.bg +
-            " " +
-            sticker.tilt
-          }
-        >
-          {formatNaira(listing.price)}
-          <span className="text-xs font-bold">{rentUnit(listing.rent_months)}{shared ? " · your share" : ""}</span>
-        </span>
-      </span>
-      <span className="flex flex-col gap-1 px-3.5 pt-3.5 pb-3.5">
-        <span className="pr-28 text-[18px] leading-[22px] font-extrabold tracking-[-0.02em]">{ROOM_TYPES[listing.room_type]}</span>
-        <span className="text-sm leading-[18px] font-medium text-muted">
-          {[placeLabel(listing), distance ?? (listing.campus === "bosso" ? "Near Bosso" : "Near GK")].filter(Boolean).join(" · ")}
-        </span>
-        <span className="flex flex-wrap gap-1.5 pt-1">
-          <span className="rounded-full bg-success-50 px-2 py-px text-xs leading-4 font-bold text-success">Available</span>
-          {isPartial(listing.rent_months) && (
-            <span className="rounded-full bg-error px-2 py-px text-xs leading-4 font-bold text-white">
-              Only {rentMonths(listing.rent_months)} months
-            </span>
-          )}
-          {level && (
-            <span
-              className={
-                "rounded-full px-2 py-px text-xs leading-4 font-bold " +
-                (level === "trusted" ? "bg-brand-700 text-white" : "bg-brand-50 text-brand-700")
-              }
-            >
-              {BADGE_LABEL[level]}
-            </span>
-          )}
-          {confirmedShort(listing.confirmed_at) && (
-            <span className="rounded-full border-[1.5px] border-ink bg-sticker-mint px-2 py-px text-xs leading-4 font-bold">
-              ✓ {confirmedShort(listing.confirmed_at)}
-            </span>
-          )}
-          {listing.amenities.slice(0, 2).map((a) => (
-            <span key={a} className="rounded-full border-[1.5px] border-ink px-2 py-px text-xs leading-4 font-bold">
-              {AMENITIES[a]}
-            </span>
-          ))}
-        </span>
-        {moveInTotal(listing) !== null && (
-          <span className="pt-1 text-[13px] leading-[17px] font-bold text-muted">
-            Total to move in {formatNaira(moveInTotal(listing) as number)} · rent + fees, no surprises
-          </span>
-        )}
-      </span>
-    </Link>
-  );
-}
-
-export function ListingGrid({ listings, large = false }: { listings: PublicListing[]; large?: boolean }) {
-  return (
-    <div className={"grid grid-cols-1 min-[700px]:grid-cols-2 min-[1100px]:grid-cols-3 " + (large ? "gap-5" : "gap-3.5 min-[820px]:gap-5")}>
-      {listings.map((l, i) =>
-        large ? <LargeListingCard key={l.id} listing={l} index={i} /> : <ListingCard key={l.id} listing={l} index={i} />,
-      )}
+    <div className="grid grid-cols-2 gap-3 min-[700px]:grid-cols-3 min-[700px]:gap-5">
+      {listings.map((l, i) => (
+        <ListingCard key={l.id} listing={l} index={i} />
+      ))}
     </div>
   );
-                                                        }
-
-  
+}
