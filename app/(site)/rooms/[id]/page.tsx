@@ -159,7 +159,7 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
   const whatsappHref = whatsappLink(FUT_HOMES_WHATSAPP, message);
 
   return (
-    <div className="mx-auto w-full max-w-3xl min-[768px]:px-4 min-[768px]:pt-6">
+    <div className="mx-auto w-full max-w-3xl min-[768px]:px-4 min-[768px]:pt-6 min-[1100px]:max-w-5xl">
       <Gallery
         photos={listing.photos}
         title={listing.title}

@@ -125,7 +125,7 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
 
 export default function RefundsPage() {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 pt-8 pb-12">
+    <div className="mx-auto flex w-full max-w-2xl min-[1100px]:max-w-4xl flex-col gap-8 px-4 pt-8 pb-12 min-[820px]:pt-14">
       <section className="flex flex-col gap-3">
         <h1 className="text-[28px] leading-[34px] font-extrabold tracking-[-0.01em]">Refund policy</h1>
         <p className="text-sm text-muted">Last updated: 23 December 2026</p>

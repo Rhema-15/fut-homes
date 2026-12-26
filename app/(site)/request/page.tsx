@@ -36,7 +36,7 @@ export default async function RequestPage({ searchParams }: PageProps<"/request"
       : [];
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="mx-auto w-full max-w-5xl min-[1100px]:max-w-6xl">
       <section className="flex flex-col gap-4 px-[18px] pt-7 pb-8 min-[700px]:max-w-xl">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-[26px] leading-8 font-extrabold tracking-[-0.02em]">

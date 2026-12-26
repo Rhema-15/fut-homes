@@ -27,7 +27,7 @@ const STEPS = [
 
 export default function ItRoomsPage() {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 pt-8 pb-12">
+    <div className="mx-auto flex w-full max-w-2xl min-[1100px]:max-w-4xl flex-col gap-8 px-4 pt-8 pb-12 min-[820px]:pt-14">
       <section className="flex flex-col gap-3">
         <span className="w-fit rounded-full border-2 border-ink bg-sticker-yellow px-3 py-1 text-xs font-extrabold">
           For 400L students going for IT

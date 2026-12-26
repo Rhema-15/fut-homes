@@ -33,7 +33,7 @@ export default async function RoomsPage({ searchParams }: PageProps<"/rooms">) {
   const available = rooms.filter((r) => r.status === "available").length;
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="mx-auto w-full max-w-5xl min-[1100px]:max-w-6xl">
       <h1 className="sr-only">{heading}</h1>
       <SearchSummary filters={filters} areas={areas} />
 
