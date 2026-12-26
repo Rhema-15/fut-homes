@@ -15,6 +15,17 @@ import {
 } from "@/lib/options";
 import { AMENITIES } from "@/lib/amenities";
 
+const SHORT_AMENITY: Record<string, string> = {
+  running_water: "Water",
+  toilet_inside: "WC inside",
+  prepaid_meter: "Prepaid",
+  own_transformer: "Transformer",
+  fenced: "Fenced",
+  tiled: "Tiled",
+  pop_ceiling: "POP",
+  water_heater: "Heater",
+};
+
 // Store-style room card (researched 2026-12-26: Airbnb / Jumia / product
 // card anatomy). One card everywhere. Photo first at one ratio, ONE badge
 // on the photo, fixed text rows that truncate instead of wrapping, price
@@ -46,7 +57,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
 
   const meta = [
     walk ?? (listing.campus === "bosso" ? "Near Bosso" : "Near GK"),
-    ...listing.amenities.slice(0, 2).map((a) => AMENITIES[a]),
+    ...listing.amenities.slice(0, 2).map((a) => SHORT_AMENITY[a] ?? AMENITIES[a]),
   ].join(" · ");
 
   return (
@@ -54,7 +65,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
       href={`/rooms/${listing.id}`}
       className={"sticker flex h-full flex-col overflow-hidden rounded-[18px] bg-white text-ink " + (taken ? "opacity-75" : "")}
     >
-      <span className="relative block aspect-[4/3] flex-none border-b-2 border-ink bg-brand-50">
+      <span className="relative block aspect-[4/3] flex-none overflow-hidden border-b-2 border-ink bg-brand-50">
         {cover && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -62,7 +73,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
             alt=""
             loading={index < 4 ? "eager" : "lazy"}
             decoding="async"
-            className={"h-full w-full object-cover " + (taken ? "grayscale" : "")}
+            className={"absolute inset-0 h-full w-full object-cover " + (taken ? "grayscale" : "")}
           />
         )}
         {badge && (
@@ -76,7 +87,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
           </span>
         )}
         {listing.photos.length > 1 && (
-          <span className="absolute top-2 right-2 rounded-full border-2 border-ink bg-white px-2 py-0.5 text-[11px] leading-4 font-bold">
+          <span className="absolute right-2 bottom-2 rounded-full border-2 border-ink bg-white px-2 py-0.5 text-[11px] leading-4 font-bold">
             {listing.photos.length} photos
           </span>
         )}
@@ -105,7 +116,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
             {formatNaira(listing.price)}
             <span className="text-xs font-bold text-muted">
               {rentUnit(listing.rent_months)}
-              {shared ? " · your share" : ""}
+              {shared ? " · share" : ""}
             </span>
           </span>
           <span className="block truncate text-xs leading-4 font-bold text-muted">
