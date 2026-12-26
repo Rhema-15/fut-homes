@@ -36,6 +36,7 @@ export default async function RoomsPage({ searchParams }: PageProps<"/rooms">) {
     <div className="mx-auto w-full max-w-5xl min-[1100px]:max-w-6xl">
       <h1 className="sr-only">{heading}</h1>
       <SearchSummary filters={filters} areas={areas} />
+      {filters.q && <QueryChips filters={filters} />}
 
       {rooms.length === 0 ? (
         <EmptyState filters={filters} />
@@ -101,6 +102,46 @@ function SearchSummary({ filters, areas }: { filters: Filters; areas: AreaSummar
   );
 }
 
+// What the typed sentence was understood to mean, shown honestly so
+// students can see (and clear) the filters their words became.
+function QueryChips({ filters }: { filters: Filters }) {
+  const parsed = filters.parsed;
+  const understood = parsed?.understood ?? [];
+  const keywords = parsed?.keywords ?? [];
+  return (
+    <section className="px-[18px] pt-3.5">
+      <div className="sticker rounded-[18px] bg-white px-4 py-3">
+        <p className="text-sm leading-5 font-medium">
+          You searched: <span className="font-extrabold">“{filters.q}”</span>
+        </p>
+        {understood.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5 pt-2">
+            {understood.map((label) => (
+              <span key={label} className="rounded-full border-2 border-ink bg-sticker-mint px-2.5 py-1 text-xs leading-4 font-bold">
+                {label}
+              </span>
+            ))}
+          </div>
+        ) : keywords.length > 0 ? (
+          <p className="pt-1 text-sm leading-5 font-medium text-muted">
+            We couldn&apos;t pick out an area, room type or budget from that, so we searched room details for:{" "}
+            <span className="font-bold text-ink">{keywords.join(", ")}</span>. Try adding an area or budget, like
+            “self-contain in GK under 300k”.
+          </p>
+        ) : (
+          <p className="pt-1 text-sm leading-5 font-medium text-muted">
+            We couldn&apos;t pick out an area, room type or budget from that, so here are all the rooms. Try
+            “shared room in Dama” or “under ₦250k”.
+          </p>
+        )}
+        <Link href="/rooms" className="inline-block pt-2 text-sm font-extrabold text-brand-700 underline underline-offset-4">
+          Clear search
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 // Nothing fits? Students tell Rhema what they want; he asks the agents.
 function CantFind({ filters }: { filters: Filters }) {
   const want = [
@@ -143,7 +184,9 @@ function EmptyState({ filters }: { filters: Filters }) {
       <p className="max-w-[300px] text-muted">
         {filters.fresh
           ? "Rooms uploaded in the last 24 hours show here. Check the latest rooms instead."
-          : "Try a wider area or a higher budget. New rooms come in every week. No wahala."}
+          : filters.q
+            ? "Try saying it another way — an area, a room type and a budget work best, like “self-contain in GK under 300k”. Or tell us what you want below."
+            : "Try a wider area or a higher budget. New rooms come in every week. No wahala."}
       </p>
       <div className="mt-2 flex w-full max-w-sm flex-col gap-3">
         {filters.fresh && (

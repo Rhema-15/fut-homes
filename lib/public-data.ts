@@ -5,6 +5,7 @@ import { CAMPUSES, ROOM_TYPES, type Campus, type RoomType, isOneOf } from "@/lib
 import { BUDGETS } from "@/lib/options";
 import { LOCATIONS, isLocation } from "@/lib/locations";
 import { cleanAmenities, type Amenity } from "@/lib/amenities";
+import { hasStructuredCriteria, parseQuery, type ParsedQuery } from "@/lib/search-query";
 
 // Public pages read with the anon key, no cookies. Row Level Security
 // only lets them see published listings of active agents.
@@ -145,6 +146,13 @@ export type Filters = {
   sort: Sort;
   // "New today": only rooms uploaded in the last 24 hours.
   fresh?: boolean;
+  // Natural-language search (?q=...): the typed sentence, what the
+  // parser understood from it, and the extra criteria it carries.
+  q?: string | null;
+  parsed?: ParsedQuery | null;
+  amenities?: Amenity[];
+  gender?: "male" | "female" | null;
+  keywords?: string[];
 };
 
 export function readFilters(params: Record<string, string | string[] | undefined>): Filters {
@@ -162,14 +170,24 @@ export function readFilters(params: Record<string, string | string[] | undefined
   const type = one("type");
   const max = Number(one("max"));
   const sort = one("sort");
+  // Typed search: "self-contain in GK under 300k with water" becomes
+  // filters. Anything picked explicitly in the picker wins over words.
+  const q = one("q").trim().slice(0, 200);
+  const parsed = q ? parseQuery(q) : null;
+  const explicitWhere = !!(where || one("location") || campus || area);
   return {
-    location: isLocation(location) ? location : null,
+    location: isLocation(location) ? location : explicitWhere ? null : (parsed?.location ?? null),
     campus: isOneOf(CAMPUSES, campus) ? campus : null,
-    area: area || null,
-    type: isOneOf(ROOM_TYPES, type) ? type : null,
-    max: Number.isFinite(max) && max > 0 ? max : null,
-    sort: isOneOf(SORTS, sort) ? sort : "near",
+    area: area || (explicitWhere ? null : (parsed?.area ?? null)),
+    type: isOneOf(ROOM_TYPES, type) ? type : (parsed?.type ?? null),
+    max: Number.isFinite(max) && max > 0 ? max : (parsed?.max ?? null),
+    sort: isOneOf(SORTS, sort) ? sort : (parsed?.sort ?? "near"),
     fresh: one("fresh") === "1",
+    q: q || null,
+    parsed,
+    amenities: parsed?.amenities ?? [],
+    gender: parsed?.gender ?? null,
+    keywords: parsed?.keywords ?? [],
   };
 }
 
@@ -209,10 +227,25 @@ export async function searchListings(filters: Filters, limit = 60): Promise<Publ
         }
       }
       if (filters.campus) query = query.eq("campus", filters.campus);
-      if (filters.area) query = query.ilike("area", filters.area.replace(/[%_]/g, ""));
+      if (filters.area) query = query.ilike("area", `%${filters.area.replace(/[%_,()]/g, "")}%`);
       if (filters.type) query = query.eq("room_type", filters.type);
       if (filters.max) query = query.lte("price", filters.max);
       if (filters.fresh) query = query.gte("created_at", daysAgoIso(1));
+      // Typed-search extras. Amenities must all be present; gender
+      // keeps rooms open to anyone (roommate_gender null) in play.
+      if (filters.amenities?.length) query = query.contains("amenities", filters.amenities);
+      if (filters.gender) query = query.or(`roommate_gender.eq.${filters.gender},roommate_gender.is.null`);
+      // Leftover words only search the text when the sentence gave no
+      // real filter — recognised filters always win, stray words are
+      // ignored rather than zeroing the results.
+      if (filters.keywords?.length && !(filters.parsed && hasStructuredCriteria(filters.parsed))) {
+        const words = filters.keywords.map((w) => w.replace(/[%_,()]/g, "")).filter(Boolean);
+        if (words.length) {
+          query = query.or(
+            words.flatMap((w) => [`area.ilike.%${w}%`, `title.ilike.%${w}%`, `description.ilike.%${w}%`]).join(","),
+          );
+        }
+      }
 
       // Taken rooms stay visible (greyed out) for 7 days, then drop off.
       // Rooms not confirmed for 14 days hide until Rhema confirms them.
