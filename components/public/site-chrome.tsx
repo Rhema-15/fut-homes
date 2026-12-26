@@ -1,9 +1,9 @@
 import Link from "next/link";
 import SiteMenu from "@/components/public/site-menu";
 import { availableCount } from "@/lib/public-data";
+import { Suspense } from "react";
 
-export async function SiteHeader() {
-  const roomsCount = await availableCount().catch(() => 0);
+export function SiteHeader() {
   return (
     <header className="sticky top-0 z-20 border-b-2 border-ink bg-bg">
       <div className="mx-auto flex max-w-5xl min-[1100px]:max-w-6xl items-center justify-between px-[18px] py-2.5">
@@ -21,11 +21,16 @@ export async function SiteHeader() {
               <path d="m21 21-4.3-4.3" />
             </svg>
           </Link>
-          <SiteMenu roomsCount={roomsCount} />
+          <Suspense fallback={<SiteMenu roomsCount={0} />}><MenuWithCount /></Suspense>
         </div>
       </div>
     </header>
   );
+}
+
+async function MenuWithCount() {
+  const roomsCount = await availableCount().catch(() => 0);
+  return <SiteMenu roomsCount={roomsCount} />;
 }
 
 export function SiteFooter() {

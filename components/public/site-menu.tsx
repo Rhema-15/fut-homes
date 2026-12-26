@@ -105,7 +105,7 @@ export default function SiteMenu({ roomsCount }: { roomsCount: number }) {
       {open && (
         <nav
           aria-label="Site menu"
-          className="sticker absolute top-[calc(100%+10px)] right-0 z-30 w-[min(92vw,400px)] overflow-hidden rounded-[20px] bg-brand-700 p-3 text-white"
+          className="group sticker absolute top-[calc(100%+10px)] right-0 z-30 w-[min(92vw,400px)] overflow-hidden rounded-[20px] bg-brand-700 p-3 text-white transition-colors min-[1100px]:bg-white min-[1100px]:text-ink min-[1100px]:hover:bg-brand-700 min-[1100px]:hover:text-white min-[1100px]:focus-within:bg-brand-700 min-[1100px]:focus-within:text-white"
         >
           <div className="flex flex-col">
             {BIG.map((item, i) => (
@@ -113,7 +113,7 @@ export default function SiteMenu({ roomsCount }: { roomsCount: number }) {
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className={"flex items-center gap-3 rounded-2xl px-2 py-2.5 hover:bg-white/10 " + (i > 0 ? "border-t border-white/15" : "")}
+                className={"flex items-center gap-3 rounded-2xl px-2 py-2.5 hover:bg-white/10 min-[1100px]:hover:bg-ink/5 min-[1100px]:group-hover:hover:bg-white/10 " + (i > 0 ? "border-t border-white/15 min-[1100px]:border-ink/10 min-[1100px]:group-hover:border-white/15" : "")}
               >
                 <span className={"flex h-11 w-11 flex-none items-center justify-center rounded-xl border-2 border-ink text-ink " + item.tile}>
                   <MenuIcon kind={item.icon} />
@@ -127,7 +127,7 @@ export default function SiteMenu({ roomsCount }: { roomsCount: number }) {
                       </span>
                     )}
                   </span>
-                  <span className="block truncate text-[13px] leading-4 font-medium text-white/75">
+                  <span className="block truncate text-[13px] leading-4 font-medium text-white/75 min-[1100px]:text-ink/60 min-[1100px]:group-hover:text-white/75 min-[1100px]:group-focus-within:text-white/75">
                     {item.href === "/rooms" ? `${roomsCount} available now` : item.sub}
                   </span>
                 </span>
@@ -136,16 +136,16 @@ export default function SiteMenu({ roomsCount }: { roomsCount: number }) {
             ))}
           </div>
 
-          <div className="mt-2 border-t-2 border-white/25 pt-1.5">
+          <div className="mt-2 border-t-2 border-white/25 min-[1100px]:border-ink/15 min-[1100px]:group-hover:border-white/25 pt-1.5">
             {SMALL.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className="flex items-center justify-between rounded-xl px-2 py-2 text-[15px] leading-5 font-bold hover:bg-white/10"
+                className="flex items-center justify-between rounded-xl px-2 py-2 text-[15px] leading-5 font-bold hover:bg-white/10 min-[1100px]:hover:bg-ink/5 min-[1100px]:group-hover:hover:bg-white/10"
               >
                 {item.title}
-                <span aria-hidden="true" className="text-white/60">→</span>
+                <span aria-hidden="true" className="text-white/60 min-[1100px]:text-ink/40 min-[1100px]:group-hover:text-white/60">→</span>
               </Link>
             ))}
           </div>
