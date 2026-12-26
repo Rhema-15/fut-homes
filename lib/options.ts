@@ -78,10 +78,12 @@ export function videoUrl(path: string): string {
   return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/videos/${path}`;
 }
 
-// "Confirmed available today / yesterday / 5 days ago"
+// Fresh confirmations only. An old date on a card reads as neglect,
+// so anything older than 3 days shows nothing at all.
 export function confirmedAgo(iso: string | null): string | null {
   if (!iso) return null;
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  if (days > 3) return null;
   if (days <= 0) return "Confirmed available today";
   if (days === 1) return "Confirmed available yesterday";
   return `Confirmed available ${days} days ago`;
@@ -106,6 +108,7 @@ export function confirmedShort(iso: string | null): string | null {
   if (!iso) return null;
   const then = new Date(iso);
   const days = Math.floor((Date.now() - then.getTime()) / 86_400_000);
+  if (days > 3) return null;
   if (days <= 0) return "Confirmed today";
   if (days === 1) return "Confirmed yesterday";
   const label = new Intl.DateTimeFormat("en-GB", {
