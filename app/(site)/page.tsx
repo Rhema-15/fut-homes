@@ -55,7 +55,7 @@ export default async function HomePage() {
       <div className="min-[820px]:grid min-[820px]:grid-cols-[1fr_400px] min-[820px]:items-start min-[820px]:gap-10 min-[820px]:px-[18px] min-[820px]:pt-10">
         <section className="px-[18px] pt-5 min-[820px]:px-0 min-[820px]:pt-6">
           <h1 className="text-[34px] leading-[36px] font-extrabold tracking-[-0.035em] min-[820px]:text-[56px] min-[820px]:leading-[56px]">
-            Find your room near FUT.
+            Verified rooms. Real prices. No agent wahala.
           </h1>
           <p className="mt-2 text-base leading-[22px] font-medium text-muted min-[820px]:text-lg">
             Rooms from verified agents around Bosso and Gidan Kwano. Watch the video, book, move in.
@@ -137,7 +137,7 @@ export default async function HomePage() {
       <section className="flex flex-col gap-2.5 px-[18px] pt-7" aria-labelledby="how-title">
         <div className="flex items-baseline justify-between">
           <h2 id="how-title" className="text-[22px] leading-[26px] font-extrabold tracking-[-0.03em]">
-            How it works
+            Find it. Watch it. Book it.
           </h2>
           <Link href="/how-it-works" className="text-sm font-bold text-brand-700 underline-offset-4 hover:underline">
             More
