@@ -83,6 +83,7 @@ export default function SearchOverlay() {
                 What are you looking for?
               </label>
               <div className="flex items-center gap-2">
+                <div className="relative min-w-0 flex-1">
                 <input
                   id="site-search"
                   ref={inputRef}
@@ -91,8 +92,24 @@ export default function SearchOverlay() {
                   placeholder="Type what you want — e.g. self-contain in GK under 300k with water"
                   autoComplete="off"
                   enterKeyHint="search"
-                  className="min-h-12 min-w-0 flex-1 rounded-full border-2 border-ink bg-bg px-4 text-[15px] font-medium text-ink placeholder:text-muted focus:outline-none"
+                  className="min-h-12 w-full rounded-full border-2 border-ink bg-bg pr-11 pl-4 text-[15px] font-medium text-ink placeholder:text-muted focus:outline-none"
                 />
+                {text && (
+                  <button
+                    type="button"
+                    aria-label="Clear search text"
+                    onClick={() => {
+                      setText("");
+                      inputRef.current?.focus();
+                    }}
+                    className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border-2 border-ink bg-white text-ink"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+                      <path d="M5 5l14 14M19 5L5 19" />
+                    </svg>
+                  </button>
+                )}
+                </div>
                 <button
                   type="submit"
                   className="flex min-h-12 flex-none items-center rounded-full border-2 border-ink bg-brand-700 px-4 text-sm font-extrabold text-white"

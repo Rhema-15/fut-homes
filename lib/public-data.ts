@@ -254,6 +254,7 @@ export async function searchListings(filters: Filters, limit = 60): Promise<Publ
       // Taken rooms always go to the bottom.
       query = query.order("status", { ascending: true });
       if (filters.sort === "price") query = query.order("price", { ascending: true });
+      else if (filters.sort === "price_desc") query = query.order("price", { ascending: false });
       else if (filters.sort === "new") query = query.order("created_at", { ascending: false });
       else query = query.order("distance_km", { ascending: true, nullsFirst: false }).order("price", { ascending: true });
 

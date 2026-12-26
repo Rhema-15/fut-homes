@@ -102,6 +102,9 @@ export function parseQuery(raw: string): ParsedQuery {
   if (take(/\bcheap(?:est)?\b|\baffordable\b|\blow budget\b|\bbudget friendly\b/)) {
     sort = "price";
   }
+  if (take(/\bexpensive\b|\bluxury\b|\bluxurious\b|\bpremium\b|\bclassy\b|\bfinest\b|\bbiggest\b/)) {
+    sort = "price_desc";
+  }
 
   // Room type before budget, so "2 bedroom" isn't read as money.
   let type: RoomType | null = null;
@@ -172,6 +175,7 @@ export function parseQuery(raw: string): ParsedQuery {
   ].slice(0, 5);
 
   if (sort === "price") understood.push("Cheapest first");
+  if (sort === "price_desc") understood.push("Most expensive first");
 
   return { location, area, type, max, sort, amenities, gender, keywords, understood };
 }
