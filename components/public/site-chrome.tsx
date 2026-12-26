@@ -3,7 +3,7 @@ import Link from "next/link";
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-20 border-b-2 border-ink bg-bg">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-[18px] py-2.5">
+      <div className="mx-auto flex max-w-5xl min-[1100px]:max-w-6xl items-center justify-between px-[18px] py-2.5">
         <Link href="/" className="flex min-h-11 items-center text-[26px] leading-7 font-extrabold tracking-[-0.04em] text-ink">
           fut homes
         </Link>
@@ -33,7 +33,7 @@ export function SiteHeader() {
 export function SiteFooter() {
   return (
     <footer className="mt-auto bg-ink text-white">
-      <div className="mx-auto flex max-w-5xl flex-col gap-3 px-[18px] pt-7 pb-8">
+      <div className="mx-auto flex max-w-5xl min-[1100px]:max-w-6xl flex-col gap-3 px-[18px] pt-7 pb-8">
         <span className="text-2xl leading-7 font-extrabold tracking-[-0.04em]">fut homes</span>
         <nav className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium">
           <Link href="/how-it-works" className="underline-offset-4 hover:underline">

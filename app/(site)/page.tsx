@@ -51,8 +51,8 @@ export default async function HomePage() {
   const showcaseTitle = freshRooms.length > 0 ? "Fresh this week" : "Latest rooms";
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
-      <div className="min-[820px]:grid min-[820px]:grid-cols-[1fr_400px] min-[820px]:items-start min-[820px]:gap-10 min-[820px]:px-[18px] min-[820px]:pt-10">
+    <div className="mx-auto w-full max-w-5xl min-[1100px]:max-w-6xl">
+      <div className="min-[820px]:grid min-[820px]:grid-cols-[1fr_420px] min-[820px]:items-center min-[820px]:gap-14 min-[820px]:px-[18px] min-[820px]:pt-14 min-[820px]:pb-4">
         <section className="px-[18px] pt-5 min-[820px]:px-0 min-[820px]:pt-6">
           <h1 className="text-[34px] leading-[36px] font-extrabold tracking-[-0.035em] min-[820px]:text-[56px] min-[820px]:leading-[56px]">
             Verified rooms. Real prices. No agent wahala.
@@ -67,11 +67,11 @@ export default async function HomePage() {
         </div>
       </div>
 
-      <section className="pt-6" aria-labelledby="browse-title">
+      <section className="pt-6 min-[820px]:pt-10" aria-labelledby="browse-title">
         <h2 id="browse-title" className="px-[18px] text-[15px] font-extrabold">
           Browse
         </h2>
-        <ul className="no-scrollbar flex gap-3.5 overflow-x-auto px-[18px] pt-2.5 pb-1">
+        <ul className="no-scrollbar flex gap-3.5 overflow-x-auto px-[18px] pt-2.5 pb-1 min-[1100px]:justify-between min-[1100px]:overflow-visible">
           <BrowseCircle href="/rooms?sort=new&fresh=1" label="New today" photo={null} ring={RINGS[0]} text="New" />
           {browseAreas.map((a, i) => (
             <BrowseCircle
@@ -92,7 +92,7 @@ export default async function HomePage() {
         </ul>
       </section>
 
-      <section className="flex flex-col gap-3 px-[18px] pt-6">
+      <section className="flex flex-col gap-3 px-[18px] pt-6 min-[820px]:pt-10">
         <div className="flex items-baseline justify-between">
           <h2 className="text-[22px] leading-[26px] font-extrabold tracking-[-0.03em]">{showcaseTitle}</h2>
           {rooms.length > 0 && (
@@ -115,7 +115,7 @@ export default async function HomePage() {
           <h2 id="areas-title" className="text-[22px] leading-[26px] font-extrabold tracking-[-0.03em]">
             Rooms by area
           </h2>
-          <ul className="grid grid-cols-2 gap-2.5 min-[700px]:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-2.5 min-[700px]:grid-cols-3 min-[1100px]:grid-cols-6">
             {areas.slice(0, 6).map((a) => (
               <li key={a.area}>
                 <Link

@@ -220,7 +220,7 @@ export function LargeListingCard({ listing, index = 0 }: { listing: PublicListin
 
 export function ListingGrid({ listings, large = false }: { listings: PublicListing[]; large?: boolean }) {
   return (
-    <div className={"grid grid-cols-1 min-[700px]:grid-cols-2 " + (large ? "gap-5" : "gap-3.5")}>
+    <div className={"grid grid-cols-1 min-[700px]:grid-cols-2 min-[1100px]:grid-cols-3 " + (large ? "gap-5" : "gap-3.5 min-[820px]:gap-5")}>
       {listings.map((l, i) =>
         large ? <LargeListingCard key={l.id} listing={l} index={i} /> : <ListingCard key={l.id} listing={l} index={i} />,
       )}
