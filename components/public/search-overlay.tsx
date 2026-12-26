@@ -71,7 +71,7 @@ export default function SearchOverlay() {
             onClick={() => setOpen(false)}
             className="fixed inset-0 z-10 cursor-default bg-ink/40"
           />
-          <div className="menu-panel sticker absolute top-[calc(100%+10px)] right-0 z-30 w-[min(92vw,440px)] rounded-[20px] bg-white p-3.5 text-ink">
+          <div className="menu-panel sticker fixed inset-x-[18px] top-[70px] z-30 rounded-[20px] bg-white p-3.5 text-ink sm:left-auto sm:right-[18px] sm:w-[440px]">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
