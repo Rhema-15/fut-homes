@@ -4,17 +4,17 @@ import { useState } from "react";
 import { FUT_HOMES_WHATSAPP, whatsappLink } from "@/lib/contact";
 
 const REASONS = [
-  "Asked me to pay them directly",
-  "Room doesn't match the video",
+  "Someone asked me to pay outside FUT Homes",
   "Room was already taken",
-  "Agent wasn't the person on the listing",
+  "Room, price or fees didn't match the listing",
+  "Inspection didn't happen",
   "Something else",
 ];
 
 // No database: the report opens a WhatsApp chat to FUT Homes with
 // everything already typed in. The student just presses send.
 export default function ReportForm({ listing, agent, reason: initialReason }: { listing: string; agent: string; reason?: string }) {
-  const [reason, setReason] = useState(initialReason === "taken" ? REASONS[2] : REASONS[0]);
+  const [reason, setReason] = useState(initialReason === "taken" ? REASONS[1] : REASONS[0]);
   const [ref, setRef] = useState(listing);
   const [details, setDetails] = useState("");
 
@@ -84,7 +84,8 @@ export default function ReportForm({ listing, agent, reason: initialReason }: { 
         Send report on WhatsApp
       </button>
       <p className="text-sm text-muted">
-        This opens WhatsApp with your report typed in. Just press send. Agents with upheld reports lose their badge.
+        This opens WhatsApp with your report typed in. Just press send. We&apos;ll check the listing and update or
+        remove it where needed.
       </p>
     </form>
   );

@@ -12,7 +12,8 @@ export default function ReportPage({ searchParams }: PageProps<"/report">) {
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-8 pb-12">
       <h1 className="text-[28px] leading-[34px] font-extrabold tracking-[-0.01em]">Report a problem</h1>
       <p className="text-slate">
-        Tell us what happened. Reports are private: the agent won&apos;t see your name.
+        Tell us what happened. This opens WhatsApp to FUT Homes. We won&apos;t share your name or number with the agent
+        without asking you first.
       </p>
       <Suspense>
         <ReportFormFromParams searchParams={searchParams} />
