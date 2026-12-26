@@ -1,6 +1,9 @@
 import Link from "next/link";
+import SiteMenu from "@/components/public/site-menu";
+import { availableCount } from "@/lib/public-data";
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const roomsCount = await availableCount().catch(() => 0);
   return (
     <header className="sticky top-0 z-20 border-b-2 border-ink bg-bg">
       <div className="mx-auto flex max-w-5xl min-[1100px]:max-w-6xl items-center justify-between px-[18px] py-2.5">
@@ -18,12 +21,7 @@ export function SiteHeader() {
               <path d="m21 21-4.3-4.3" />
             </svg>
           </Link>
-          <Link
-            href="/for-agents"
-            className="flex min-h-10 items-center rounded-full border-2 border-ink bg-white px-3.5 text-sm font-bold text-ink"
-          >
-            For agents
-          </Link>
+          <SiteMenu roomsCount={roomsCount} />
         </div>
       </div>
     </header>
