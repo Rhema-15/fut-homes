@@ -94,18 +94,25 @@ export default function SiteMenu({ roomsCount }: { roomsCount: number }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label="Menu"
-        className="flex min-h-10 items-center gap-2 rounded-full border-2 border-ink bg-white px-3.5 text-sm font-bold text-ink"
+        className="relative z-30 flex min-h-10 items-center gap-2 rounded-full border-2 border-ink bg-white px-3.5 text-sm font-bold text-ink"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true">
-          <path d="M4 6h16M4 12h16M4 18h16" />
+          {open ? <path d="M5 5l14 14M19 5L5 19" /> : <path d="M4 6h16M4 12h16M4 18h16" />}
         </svg>
         Menu
       </button>
 
       {open && (
+        <>
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-10 cursor-default bg-ink/40"
+        />
         <nav
           aria-label="Site menu"
-          className="group sticker absolute top-[calc(100%+10px)] right-0 z-30 w-[min(92vw,400px)] overflow-hidden rounded-[20px] bg-brand-700 p-3 text-white transition-colors min-[1100px]:bg-white min-[1100px]:text-ink min-[1100px]:hover:bg-brand-700 min-[1100px]:hover:text-white min-[1100px]:focus-within:bg-brand-700 min-[1100px]:focus-within:text-white"
+          className="group menu-panel sticker absolute top-[calc(100%+10px)] right-0 z-30 w-[min(92vw,400px)] overflow-hidden rounded-[20px] bg-brand-700 p-3 text-white transition-colors min-[1100px]:bg-white min-[1100px]:text-ink min-[1100px]:hover:bg-brand-700 min-[1100px]:hover:text-white min-[1100px]:focus-within:bg-brand-700 min-[1100px]:focus-within:text-white"
         >
           <div className="flex flex-col">
             {BIG.map((item, i) => (
@@ -159,6 +166,7 @@ export default function SiteMenu({ roomsCount }: { roomsCount: number }) {
             Chat on WhatsApp — 09133615232
           </a>
         </nav>
+        </>
       )}
     </div>
   );
