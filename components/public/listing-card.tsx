@@ -102,7 +102,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
           }
         >
           {formatNaira(listing.price)}
-          <span className="text-xs font-bold">{rentUnit(listing.rent_months)}{shared ? " · your share" : ""}{genderNote(listing.room_type, listing.roommate_gender)}</span>
+          <span className="text-xs font-bold">{rentUnit(listing.rent_months)}{shared ? " · your share" : ""}</span>
         </span>
       </span>
     </Link>
@@ -182,7 +182,7 @@ export function LargeListingCard({ listing, index = 0 }: { listing: PublicListin
           }
         >
           {formatNaira(listing.price)}
-          <span className="text-xs font-bold">{rentUnit(listing.rent_months)}{shared ? " · your share" : ""}{genderNote(listing.room_type, listing.roommate_gender)}</span>
+          <span className="text-xs font-bold">{rentUnit(listing.rent_months)}{shared ? " · your share" : ""}</span>
         </span>
       </span>
       <span className="flex flex-col gap-1 px-3.5 pt-3.5 pb-3.5">
