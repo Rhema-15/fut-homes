@@ -5,7 +5,7 @@ import RoomAlertForm from "@/components/public/room-alert-form";
 import SearchForm from "@/components/public/search-form";
 import { SafetyWarning } from "@/components/public/site-chrome";
 import { formatNaira, formatNairaShort, photoUrl } from "@/lib/options";
-import { type AreaSummary, listAreas, newestListings, uploadedWithin } from "@/lib/public-data";
+import { type AreaSummary, availableCount, listAreas, newestListings, uploadedWithin } from "@/lib/public-data";
 
 export const instant = false;
 
@@ -15,7 +15,7 @@ export default async function HomePage() {
   // Render per request (must happen outside the catches below).
   await connection();
   // If rooms can't load, still show the page.
-  const [rooms, areas] = await Promise.all([
+  const [rooms, areas, liveCount] = await Promise.all([
     newestListings(6).catch((e) => {
       console.error(e);
       return [];
@@ -23,6 +23,10 @@ export default async function HomePage() {
     listAreas().catch((e) => {
       console.error(e);
       return [] as AreaSummary[];
+    }),
+    availableCount().catch((e) => {
+      console.error(e);
+      return 0;
     }),
   ]);
   // Browse row: no photo twice. "New today" is a sticker (its photo would
@@ -60,6 +64,15 @@ export default async function HomePage() {
           <p className="mt-2 text-base leading-[22px] font-medium text-muted min-[820px]:text-lg">
             Rooms from verified agents around Bosso and Gidan Kwano. Watch the video, book, move in.
           </p>
+          {liveCount > 0 && (
+            <Link
+              href="/rooms"
+              className="mt-4 inline-flex items-center gap-2 rounded-full border-2 border-ink bg-white px-3.5 py-1.5 text-sm font-extrabold text-ink shadow-sticker"
+            >
+              <span className="h-2.5 w-2.5 rounded-full bg-success" aria-hidden="true" />
+              {liveCount} {liveCount === 1 ? "room" : "rooms"} available now
+            </Link>
+          )}
         </section>
 
         <div className="sticker mx-[18px] mt-4 rounded-[22px] bg-white p-3.5 shadow-sticker min-[820px]:mx-0 min-[820px]:mt-0">

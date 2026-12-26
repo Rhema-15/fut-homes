@@ -93,6 +93,29 @@ export function formatDistanceShort(km: number | null, campus: Campus): string |
   return `${Number(km).toFixed(1)} km to ${campus === "bosso" ? "Bosso" : "GK"}`;
 }
 
+// Walk time students actually plan with: ~12 minutes per km.
+// Marked with ~ because it is an estimate from the stored distance.
+export function formatWalkShort(km: number | null, campus: Campus): string | null {
+  if (km === null || km === undefined) return null;
+  const mins = Math.max(2, Math.round(Number(km) * 12));
+  return `~${mins} min walk to ${campus === "bosso" ? "Bosso" : "GK"}`;
+}
+
+// Short confirmed label for cards: "Confirmed today", "Confirmed 26 Dec".
+export function confirmedShort(iso: string | null): string | null {
+  if (!iso) return null;
+  const then = new Date(iso);
+  const days = Math.floor((Date.now() - then.getTime()) / 86_400_000);
+  if (days <= 0) return "Confirmed today";
+  if (days === 1) return "Confirmed yesterday";
+  const label = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "Africa/Lagos",
+  }).format(then);
+  return `Confirmed ${label}`;
+}
+
 // Short money for tight spots: ₦180k, ₦1.2m.
 export function formatNairaShort(amount: number): string {
   if (amount >= 1_000_000) return `₦${Number((amount / 1_000_000).toFixed(1))}m`;

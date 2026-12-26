@@ -313,6 +313,13 @@ export async function listAreas(): Promise<AreaSummary[]> {
   return [...byArea.values()].sort((a, b) => b.count - a.count || a.area.localeCompare(b.area));
   }
 
+// Honest live count for the home page: rooms a student can actually
+// book right now. Same visibility rules as search, never inflated.
+export async function availableCount(): Promise<number> {
+  const rooms = await searchListings({ campus: null, area: null, type: null, max: null, sort: "new" }, 500);
+  return rooms.filter((r) => r.status === "available").length;
+}
+
 // Inspection fee for the "Pay inspection fee" button (SQL 014). null if
 // there isn't one, or the SQL hasn't been run.
 export async function inspectionFee(id: string): Promise<number | null> {

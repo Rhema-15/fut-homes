@@ -4,10 +4,10 @@ import type { PublicListing } from "@/lib/public-data";
 import { BADGE_LABEL, badgeLevel } from "@/lib/agent-checks";
 import {
   ROOM_TYPES,
-  formatDistanceShort,
+  confirmedShort,
+  formatWalkShort,
   formatDuration,
   formatNaira,
-  genderNote,
   isPartial,
   photoUrl,
   rentMonths,
@@ -23,13 +23,18 @@ const STICKERS = [
   { bg: "bg-sticker-mint", tilt: "-rotate-1" },
 ];
 
+function moveInTotal(listing: PublicListing): number | null {
+  if (listing.agent_fee === null && listing.caution_fee === null) return null;
+  return listing.price + (listing.agent_fee ?? 0) + (listing.caution_fee ?? 0);
+}
+
 // Compact card: small photo left, the facts right. Three fit on a phone
 // screen. The whole card is one tap target.
 export default function ListingCard({ listing, index = 0 }: { listing: PublicListing; index?: number }) {
   const taken = listing.status === "taken";
   const cover = listing.photos[0];
   const duration = listing.video_path ? formatDuration(listing.video_seconds) : null;
-  const distance = formatDistanceShort(listing.distance_km, listing.campus);
+  const distance = formatWalkShort(listing.distance_km, listing.campus);
   const level = badgeLevel(listing.agent);
   const sticker = STICKERS[index % STICKERS.length];
   const shared = listing.room_type === "shared";
@@ -91,7 +96,22 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
               {BADGE_LABEL[level]}
             </span>
           )}
+          {!taken && confirmedShort(listing.confirmed_at) && (
+            <span className="rounded-full border-[1.5px] border-ink bg-sticker-mint px-2 py-px text-xs leading-4 font-bold">
+              ✓ {confirmedShort(listing.confirmed_at)}
+            </span>
+          )}
+          {listing.amenities.slice(0, 2).map((a) => (
+            <span key={a} className="rounded-full border-[1.5px] border-ink px-2 py-px text-xs leading-4 font-bold">
+              {AMENITIES[a]}
+            </span>
+          ))}
         </span>
+        {!taken && moveInTotal(listing) !== null && (
+          <span className="mt-auto mb-1.5 text-xs leading-4 font-bold text-muted">
+            Total to move in {formatNaira(moveInTotal(listing) as number)}
+          </span>
+        )}
         <span
           className={
             "mt-auto self-start whitespace-nowrap rounded-[10px] border-2 border-ink px-2.5 py-0.5 pt-0.5 text-base leading-5 font-extrabold [margin-top:auto] " +
@@ -142,7 +162,7 @@ export function LargeListingCard({ listing, index = 0 }: { listing: PublicListin
   if (listing.status === "taken") return <ListingCard listing={listing} index={index} />;
   const cover = listing.photos[0];
   const duration = listing.video_path ? formatDuration(listing.video_seconds) : null;
-  const distance = formatDistanceShort(listing.distance_km, listing.campus);
+  const distance = formatWalkShort(listing.distance_km, listing.campus);
   const level = badgeLevel(listing.agent);
   const sticker = STICKERS[index % STICKERS.length];
   const shared = listing.room_type === "shared";
@@ -207,12 +227,22 @@ export function LargeListingCard({ listing, index = 0 }: { listing: PublicListin
               {BADGE_LABEL[level]}
             </span>
           )}
+          {confirmedShort(listing.confirmed_at) && (
+            <span className="rounded-full border-[1.5px] border-ink bg-sticker-mint px-2 py-px text-xs leading-4 font-bold">
+              ✓ {confirmedShort(listing.confirmed_at)}
+            </span>
+          )}
           {listing.amenities.slice(0, 2).map((a) => (
             <span key={a} className="rounded-full border-[1.5px] border-ink px-2 py-px text-xs leading-4 font-bold">
               {AMENITIES[a]}
             </span>
           ))}
         </span>
+        {moveInTotal(listing) !== null && (
+          <span className="pt-1 text-[13px] leading-[17px] font-bold text-muted">
+            Total to move in {formatNaira(moveInTotal(listing) as number)} · rent + fees, no surprises
+          </span>
+        )}
       </span>
     </Link>
   );
