@@ -5,6 +5,7 @@ import AgentBadge from "@/components/public/agent-badge";
 import { placeLabel } from "@/lib/locations";
 import Gallery from "@/components/public/gallery";
 import ShareRoom from "@/components/public/share-room";
+import { TrackRoom } from "@/components/public/track";
 import { Icon } from "@/components/public/icons";
 import { ListingGrid } from "@/components/public/listing-card";
 import { SafetyWarning } from "@/components/public/site-chrome";
@@ -160,6 +161,7 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
 
   return (
     <div className="mx-auto w-full max-w-3xl min-[768px]:px-4 min-[768px]:pt-6 min-[1100px]:max-w-5xl">
+      <TrackRoom listingId={listing.id} />
       <Gallery
         photos={listing.photos}
         title={listing.title}
@@ -351,6 +353,7 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
           </div>
           <a
             href={whatsappHref}
+            data-track-whatsapp
             target="_blank"
             rel="noopener noreferrer"
             className="sticker flex h-[52px] flex-[0_0_60%] items-center justify-center gap-2 rounded-md bg-whatsapp px-3 text-[16px] font-extrabold text-white"
