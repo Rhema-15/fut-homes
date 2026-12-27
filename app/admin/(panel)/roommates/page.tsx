@@ -19,7 +19,7 @@ import {
   type RoommateStatus,
 } from "@/lib/roommates";
 import { createClient } from "@/lib/supabase/server";
-import { pairRoommates, saveRoommateNote, setRoommateStatus } from "./actions";
+import { pairRoommates, saveRoommateNote, saveRoommateSituation, setRoommateStatus } from "./actions";
 
 export const instant = false;
 
@@ -119,6 +119,13 @@ export default async function RoommatesAdminPage({
           {` ${applications.filter((a) => a.status === "new" && a.situation === "has_room").length} have a room · ${applications.filter((a) => a.status === "new" && a.situation === "needs_room").length} need a room · ${applications.filter((a) => a.status === "new" && !a.situation).length} not stated.`}
         </p>
       </div>
+
+      {String(sp.error ?? "") === "situation-sql" && (
+        <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+          That value could not save yet — run migration 025 in Supabase first (SQL Editor → New
+          query → paste → Run), then save again.
+        </p>
+      )}
 
       {String(sp.error ?? "") === "pair" && (
         <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-semibold text-red-800">
@@ -340,6 +347,34 @@ export default async function RoommatesAdminPage({
                     </form>
                   )}
                 </div>
+
+                <form
+                  action={saveRoommateSituation.bind(null, app.id)}
+                  className="flex flex-wrap items-center gap-2 rounded-md bg-neutral-50 p-3"
+                >
+                  <span className="font-semibold">
+                    {app.situation ? "Room situation:" : "Applied before we asked — set it:"}
+                  </span>
+                  <select
+                    name="situation"
+                    defaultValue={app.situation ?? ""}
+                    aria-label={`Room situation for ${app.name}`}
+                    className="h-10 rounded-md border border-neutral-300 px-2"
+                  >
+                    <option value="">Not stated</option>
+                    <option value="has_room">Has a room</option>
+                    <option value="needs_room">Needs a room</option>
+                  </select>
+                  <input
+                    name="lodge_name"
+                    defaultValue={app.lodge_name ?? ""}
+                    placeholder="Lodge name (if has room)"
+                    className="h-10 min-w-0 flex-1 rounded-md border border-neutral-300 px-2"
+                  />
+                  <button type="submit" className="rounded-md bg-neutral-900 px-3 py-2 font-medium text-white">
+                    Save
+                  </button>
+                </form>
 
                 <form action={saveRoommateNote.bind(null, app.id)} className="flex items-center gap-2">
                   <input

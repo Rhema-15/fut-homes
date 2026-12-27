@@ -78,6 +78,27 @@ export async function pairRoommates(id: string, formData: FormData) {
   revalidatePath("/roommates");
 }
 
+// Rhema can fill in has-room / needs-room (and lodge name) for
+// students who applied before the form asked, or correct a mistake.
+export async function saveRoommateSituation(id: string, formData: FormData) {
+  const raw = String(formData.get("situation") ?? "");
+  const situation = raw === "has_room" || raw === "needs_room" ? raw : null;
+  const lodge = String(formData.get("lodge_name") ?? "").trim().slice(0, 120);
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("roommate_applications")
+    .update({ situation, lodge_name: situation === "has_room" && lodge ? lodge : null })
+    .eq("id", id);
+  if (error) {
+    console.error("Roommate situation save failed:", error.message);
+    // Columns arrive with migration 025; until Rhema runs it, say so
+    // plainly instead of pretending the value saved.
+    redirect("/admin/roommates?error=situation-sql");
+  }
+  revalidatePath("/admin/roommates");
+  revalidatePath("/roommates");
+}
+
 export async function saveRoommateNote(id: string, formData: FormData) {
   const note = String(formData.get("admin_note") ?? "").trim().slice(0, 1000);
   const supabase = await createClient();
