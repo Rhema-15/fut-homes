@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import { CAMPUSES, ROOM_TYPES, type Campus, type RoomType, isOneOf } from "@/lib/options";
 import { BUDGETS } from "@/lib/options";
-import { LOCATIONS, isLocation } from "@/lib/locations";
+import { LOCATIONS, canonicalArea, isLocation } from "@/lib/locations";
 import { cleanAmenities, type Amenity } from "@/lib/amenities";
 import { hasStructuredCriteria, parseQuery, type ParsedQuery } from "@/lib/search-query";
 
@@ -166,7 +166,7 @@ export function readFilters(params: Record<string, string | string[] | undefined
   let location = where && !where.startsWith("area:") ? where : one("location");
   if (location === "gidan_kwano") location = "gk";
   const campus = one("campus");
-  const area = (where.startsWith("area:") ? where.slice(5) : one("area")).trim().slice(0, 60);
+  const area = canonicalArea((where.startsWith("area:") ? where.slice(5) : one("area")).trim().slice(0, 60)) ?? "";
   const type = one("type");
   const max = Number(one("max"));
   const sort = one("sort");
@@ -227,7 +227,12 @@ export async function searchListings(filters: Filters, limit = 60): Promise<Publ
         }
       }
       if (filters.campus) query = query.eq("campus", filters.campus);
-      if (filters.area) query = query.ilike("area", `%${filters.area.replace(/[%_,()]/g, "")}%`);
+      if (filters.area) {
+        // "Talba Road" (canonical) must also catch listings stored as
+        // plain "Talba", so match on the shared stem there.
+        const stem = canonicalArea(filters.area) === "Talba Road" ? "talba" : filters.area;
+        query = query.ilike("area", `%${stem.replace(/[%_,()]/g, "")}%`);
+      }
       if (filters.type) query = query.eq("room_type", filters.type);
       if (filters.max) query = query.lte("price", filters.max);
       if (filters.fresh) query = query.gte("created_at", daysAgoIso(1));
@@ -319,13 +324,14 @@ export async function moreNearby(
     }
   }
   const rooms = picked.slice(0, limit);
-  const inArea = (r: PublicListing) => !!listing.area && r.area?.trim().toLowerCase() === listing.area.trim().toLowerCase();
+  const areaName = canonicalArea(listing.area);
+  const inArea = (r: PublicListing) => !!areaName && canonicalArea(r.area) === areaName;
   const label = !rooms.some(inArea)
     ? `More rooms near ${CAMPUSES[listing.campus]}`
     : rooms.every(inArea)
-      ? `More rooms in ${listing.area}`
-      : `More rooms in and around ${listing.area}`;
-  return { label, area: listing.area, rooms };
+      ? `More rooms in ${areaName}`
+      : `More rooms in and around ${areaName}`;
+  return { label, area: areaName, rooms };
 }
 
 export type AreaSummary = { area: string; campus: Campus; location: string | null; count: number; cover: string | null; minPrice: number };
@@ -336,13 +342,14 @@ export async function listAreas(): Promise<AreaSummary[]> {
   const rooms = await searchListings({ campus: null, area: null, type: null, max: null, sort: "new" }, 200);
   const byArea = new Map<string, AreaSummary>();
   for (const r of rooms) {
-    if (r.status !== "available" || !r.area) continue;
-    const key = r.area.trim().toLowerCase();
+    const areaName = canonicalArea(r.area);
+    if (r.status !== "available" || !areaName) continue;
+    const key = areaName.toLowerCase();
     const found = byArea.get(key);
     if (found) {
       found.count += 1;
       found.minPrice = Math.min(found.minPrice, r.price);
-    } else byArea.set(key, { area: r.area.trim(), campus: r.campus, location: r.location, count: 1, cover: r.photos[0] ?? null, minPrice: r.price });
+    } else byArea.set(key, { area: areaName, campus: r.campus, location: r.location, count: 1, cover: r.photos[0] ?? null, minPrice: r.price });
   }
   return [...byArea.values()].sort((a, b) => b.count - a.count || a.area.localeCompare(b.area));
   }

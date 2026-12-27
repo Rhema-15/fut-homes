@@ -32,7 +32,7 @@ const LOCATION_PHRASES: { phrases: string[]; location: LocationId; area: string 
   { phrases: ["gidan kwano"], location: "gk", area: null },
   { phrases: ["gidan painti"], location: "gidan_painti", area: null },
   { phrases: ["gidan mangoro"], location: "gidan_mangoro", area: null },
-  { phrases: ["talba road", "talba"], location: "gk", area: "Talba" },
+  { phrases: ["talba road", "talba"], location: "gk", area: "Talba Road" },
   { phrases: ["kff road", "kff"], location: "gk", area: "KFF" },
   { phrases: ["painti"], location: "gidan_painti", area: null },
   { phrases: ["mangoro"], location: "gidan_mangoro", area: null },
