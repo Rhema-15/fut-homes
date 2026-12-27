@@ -30,6 +30,13 @@ function roomName(room: PortalRoom) {
   return room.title?.trim() || `${type}${room.area ? ` · ${room.area}` : ""}`;
 }
 
+const CHECK_MS = 7 * 86_400_000;
+function needsCheck(room: PortalRoom) {
+  if (room.answer && !room.reviewed_at) return false;
+  if (!room.confirmed_at) return true;
+  return Date.now() - new Date(room.confirmed_at).getTime() >= CHECK_MS;
+}
+
 function RoomCard({ room, number, total }: { room: PortalRoom; number: number; total: number }) {
   const code = room.id.replace(/-/g, "").slice(0, 6).toUpperCase();
   const period = rentPeriodText(room.rent_months);
@@ -47,7 +54,10 @@ function RoomCard({ room, number, total }: { room: PortalRoom; number: number; t
         <span>
           Room {number} of {total}
         </span>
-        <span className="text-xs text-muted">#{code}</span>
+        <span className="flex items-center gap-2">
+          {needsCheck(room) && <span className="rounded-full bg-warning-50 px-2 py-0.5 text-xs font-extrabold text-ink">Needs checking</span>}
+          <span className="text-xs text-muted">#{code}</span>
+        </span>
       </div>
 
       <Gallery
@@ -155,8 +165,10 @@ export default async function AgentPortalPage() {
   const portal = await getPortal();
   if (!portal) redirect("/agent/login");
   const first = portal.name.trim().split(/\s+/)[0];
-  const total = portal.rooms.length;
-  const answered = portal.rooms.filter((r) => r.answer !== null).length;
+  const rooms = [...portal.rooms].sort((a, b) => Number(needsCheck(b)) - Number(needsCheck(a)));
+  const total = rooms.length;
+  const toCheck = rooms.filter(needsCheck).length;
+  const answered = rooms.filter((r) => r.answer !== null).length;
 
   return (
     <div className="mx-auto w-full max-w-lg pb-12">
@@ -175,6 +187,11 @@ export default async function AgentPortalPage() {
       </div>
 
       <div className="px-[18px] pt-5">
+        {toCheck > 0 && (
+          <p role="status" className="mb-4 rounded-md border-2 border-ink bg-warning-50 p-3 text-base font-bold text-ink">
+            {toCheck} room{toCheck === 1 ? "" : "s"} need{toCheck === 1 ? "s" : ""} checking — they are shown first below.
+          </p>
+        )}
         <p className="text-base text-muted">
           Check each room below. If it&apos;s taken, tap <b className="text-ink">Not available anymore</b>. If it&apos;s still free, tap{" "}
           <b className="text-ink">Still available</b>. FUT Homes checks your answers and updates the site.
@@ -190,7 +207,7 @@ export default async function AgentPortalPage() {
           <p className="mt-6 rounded-md border-2 border-ink bg-white p-4 text-base font-bold text-ink">You have no rooms on FUT Homes right now.</p>
         ) : (
           <ol className="mt-6 flex flex-col gap-6">
-            {portal.rooms.map((room, i) => (
+            {rooms.map((room, i) => (
               <RoomCard key={room.id} room={room} number={i + 1} total={total} />
             ))}
           </ol>

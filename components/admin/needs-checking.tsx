@@ -1,7 +1,8 @@
 import { CHECK_AFTER_DAYS, HIDE_AFTER_DAYS } from "@/lib/public-data";
 import { connection } from "next/server";
 import { whatsappLink } from "@/lib/contact";
-import { ROOM_TYPES, type RoomType, formatNaira } from "@/lib/options";
+import { type RoomType, formatNaira, listingCode } from "@/lib/options";
+import { availabilityMessage } from "@/lib/availability-message";
 import { createClient } from "@/lib/supabase/server";
 import { confirmListing, setListingStatus } from "@/app/admin/(panel)/listings/actions";
 
@@ -45,6 +46,11 @@ export default async function NeedsChecking() {
     );
   }
   const rows = (data ?? []) as unknown as Row[];
+  const byAgent = new Map<string, Row[]>();
+  for (const r of rows) {
+    const key = r.agents ? `${r.agents.name}|${r.agents.whatsapp}` : "No agent|";
+    byAgent.set(key, [...(byAgent.get(key) ?? []), r]);
+  }
 
   return (
     <section className="mt-8">
@@ -58,47 +64,53 @@ export default async function NeedsChecking() {
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-green-700">All rooms are up to date.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-neutral-200 rounded-lg border border-neutral-200">
-          {rows.map((r) => {
-            const days = daysSince(r.confirmed_at);
-            const hidden = days >= HIDE_AFTER_DAYS;
-            const type = ROOM_TYPES[r.room_type];
-            const message = `Hi${r.agents ? ` ${r.agents.name.split(" ")[0]}` : ""}, it's FUT Homes. Is your ${type.toLowerCase()}${
-              r.area ? ` in ${r.area}` : ""
-            } (${formatNaira(r.price)}/year) still available? Students are looking.`;
+        <div className="mt-3 flex flex-col gap-4">
+          {[...byAgent.values()].map((group) => {
+            const agent = group[0].agents;
             return (
-              <li key={r.id} className="p-3 text-sm">
-                <p className="font-medium">{r.title}</p>
-                <p className="text-neutral-500">
-                  {r.agents?.name ?? "No agent"} · {formatNaira(r.price)} · checked {days} days ago
-                  {hidden && <span className="ml-1 text-red-600">· hidden from students</span>}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {r.agents && (
+              <div key={agent ? agent.whatsapp : "none"} className="rounded-lg border border-neutral-200">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 p-3">
+                  <p className="text-sm font-semibold">
+                    {agent?.name ?? "No agent"} · {group.length} room{group.length === 1 ? "" : "s"} to confirm
+                  </p>
+                  {agent && (
                     <a
-                      href={whatsappLink(r.agents.whatsapp, message)}
+                      href={whatsappLink(agent.whatsapp, availabilityMessage(agent.name, group))}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-md bg-green-700 px-3 py-1.5 font-medium text-white"
+                      className="rounded-md bg-green-700 px-3 py-1.5 text-sm font-medium text-white"
                     >
-                      Ask agent
+                      Ask agent (all {group.length})
                     </a>
                   )}
-                  <form action={confirmListing.bind(null, r.id, "/admin")}>
-                    <button type="submit" className="rounded-md border border-neutral-300 px-3 py-1.5 font-medium">
-                      Still available
-                    </button>
-                  </form>
-                  <form action={setListingStatus.bind(null, r.id, "taken", "/admin")}>
-                    <button type="submit" className="rounded-md border border-red-300 px-3 py-1.5 font-medium text-red-700">
-                      Taken
-                    </button>
-                  </form>
                 </div>
-              </li>
+                <ul className="divide-y divide-neutral-200">
+                  {group.map((r, i) => {
+                    const days = daysSince(r.confirmed_at);
+                    const hidden = days >= HIDE_AFTER_DAYS;
+                    return (
+                      <li key={r.id} className="p-3 text-sm">
+                        <p className="font-medium">{i + 1}. {r.title}</p>
+                        <p className="text-neutral-500">
+                          {r.area ? `${r.area} · ` : ""}{formatNaira(r.price)} · #{listingCode(r.id)} · checked {days} days ago
+                          {hidden && <span className="ml-1 text-red-600">· hidden from students</span>}
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <form action={confirmListing.bind(null, r.id, "/admin")}>
+                            <button type="submit" className="rounded-md border border-neutral-300 px-3 py-1.5 font-medium">Still available</button>
+                          </form>
+                          <form action={setListingStatus.bind(null, r.id, "taken", "/admin")}>
+                            <button type="submit" className="rounded-md border border-red-300 px-3 py-1.5 font-medium text-red-700">Taken</button>
+                          </form>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             );
           })}
-        </ul>
+        </div>
       )}
     </section>
   );

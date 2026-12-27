@@ -3,8 +3,8 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { waNumber } from "@/lib/agent-portal";
-import { ROOM_TYPES, type RoomType, formatNaira, listingCode } from "@/lib/options";
-import { SITE_HOST } from "@/lib/share";
+import { ROOM_TYPES, type RoomType, formatNaira } from "@/lib/options";
+import { availabilityMessage } from "@/lib/availability-message";
 import { applyAllChecks, applyCheck, ignoreCheck } from "./actions";
 
 export const instant = false;
@@ -98,7 +98,7 @@ export default async function AvailabilityPage({ searchParams }: PageProps<"/adm
             <a
               className="rounded-md bg-green-700 px-3 py-2 font-medium text-white"
               href={`https://wa.me/${waNumber(found.agent_whatsapp)}?text=${encodeURIComponent(
-                `Hi ${found.agent_name.split(/\s+/)[0]}, is this room still available? https://${SITE_HOST}/r/${listingCode(found.id)}`,
+                availabilityMessage(found.agent_name, [{ id: found.id, title: typeName(found.room_type), area: found.area, price: found.price ?? 0, confirmed_at: null }]),
               )}`}
             >
               Ask on WhatsApp
