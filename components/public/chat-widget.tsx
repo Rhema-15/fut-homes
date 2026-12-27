@@ -6,7 +6,7 @@ type Msg = { role: "user" | "assistant"; text: string };
 
 const GREETING: Msg = {
   role: "assistant",
-  text: "Hello, welcome to FUT Homes. Ask me about available rooms, prices, inspection or how payment works.",
+  text: "Hello, welcome to FUT Homes. Ask me about rooms, prices, inspection, payment, requesting a room that is not listed, roommate matching or IT rooms.",
 };
 
 // Linkify URLs in replies without a markdown library.

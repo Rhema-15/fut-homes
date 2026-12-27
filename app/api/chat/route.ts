@@ -3,10 +3,13 @@ import { searchListings } from "@/lib/public-data";
 import { placeLabel } from "@/lib/locations";
 import { formatNaira } from "@/lib/options";
 import { shortLink } from "@/lib/share";
+import { RECEPTIONIST_RULES, WHATSAPP_HANDOVER } from "@/lib/receptionist-knowledge";
 
-// FUT Homes receptionist: answers only from live listings + fixed policy
-// facts. Brain = Gemini free tier (GEMINI_API_KEY in Vercel). Without a
-// key it falls back to a helpful holding reply with WhatsApp handover.
+// FUT Homes receptionist: answers only from live listings + the feature
+// registry in lib/receptionist-knowledge.ts. STANDING RULE: teach it
+// every new feature in the same push that ships the feature.
+// Brain = Gemini free tier (GEMINI_API_KEY in Vercel). Without a key it
+// falls back to a helpful holding reply with WhatsApp handover.
 
 const MAX_MESSAGES = 12;
 
@@ -24,15 +27,6 @@ async function liveContext(): Promise<string> {
     .join("\n");
 }
 
-const RULES = `You are the FUT Homes assistant, the receptionist for FUT Homes (fut-homes.name.ng), verified off-campus accommodation for FUTMINNA students in Minna (Bosso and Gidan Kwano/GK areas).
-Rules:
-- Answer ONLY from the live room list and facts below. Never invent rooms, prices or availability. If a room is not in the list, it is not available.
-- Location matters exactly: Dama is its own location near GK campus, not GK. Same for Gidan Painti and Gidan Mangoro.
-- Inspection fee is usually ₦3,000, paid through the website. Students must only pay through FUT Homes, never transfer to an agent directly.
-- Refunds: full refund if FUT Homes/agent is at fault (room unavailable, materially different, double charge); change of mind before keys: minus ₦3,000 within 48 hours, after that only when the room is re-let; no refund after keys/move-in. Full policy at fut-homes.name.ng/refunds.
-- Never negotiate prices, never promise a refund, never claim ID checks. For disputes, payment problems or anything sensitive, hand over: "Please message us on WhatsApp: https://wa.me/2349133615232".
-- Be warm, brief, professional. Plain English. Include the room link when you mention a room. Prices in ₦.
-- You are an assistant, not Rhema. Never pretend to be a person.`;
 
 export async function POST(req: Request) {
   let body: { messages?: Msg[] };
@@ -53,14 +47,14 @@ export async function POST(req: Request) {
   if (!key) {
     return NextResponse.json({
       reply:
-        "Hello, welcome to FUT Homes. Our assistant is being set up. Meanwhile, browse available rooms at fut-homes.name.ng/rooms or message us on WhatsApp: https://wa.me/2349133615232",
+        "Hello, welcome to FUT Homes. Browse rooms at fut-homes.name.ng/rooms, request a room that is not listed at fut-homes.name.ng/request, find a roommate at fut-homes.name.ng/roommates, or message us on WhatsApp: https://wa.me/2349133615232",
     });
   }
 
   try {
     const rooms = await liveContext();
     const payload = JSON.stringify({
-      systemInstruction: { parts: [{ text: `${RULES}\n\nLive available rooms right now:\n${rooms}` }] },
+      systemInstruction: { parts: [{ text: `${RECEPTIONIST_RULES}\n\nLive available rooms right now:\n${rooms}` }] },
       contents: messages.map((m) => ({
         role: m.role === "assistant" ? "model" : "user",
         parts: [{ text: m.text }],
@@ -92,8 +86,7 @@ export async function POST(req: Request) {
   } catch (e) {
     console.error("chat receptionist failed", e);
     return NextResponse.json({
-      reply:
-        "Sorry, something went wrong on my side. Please message us on WhatsApp and we will help you: https://wa.me/2349133615232",
+      reply: `Sorry, something went wrong on my side. ${WHATSAPP_HANDOVER}`,
     });
   }
 }
