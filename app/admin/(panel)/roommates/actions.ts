@@ -110,7 +110,14 @@ export async function saveRoommateSituation(id: string, formData: FormData) {
 }
 
 export async function saveRoommateNote(id: string, formData: FormData) {
-  const note = String(formData.get("admin_note") ?? "").trim().slice(0, 1000);
+  const { publicCardState, withCardToken } = await import("@/lib/roommates");
+  const app = await loadApp(id);
+  let note = String(formData.get("admin_note") ?? "").trim().slice(0, 1000);
+  // Keep the pre-migration-027 card token if one is carrying approval.
+  const state = app ? publicCardState(app) : null;
+  if (app && !app.public_card_status && state && state.status !== "pending" && state.expiresAt) {
+    note = withCardToken(note, state.status, state.expiresAt);
+  }
   const supabase = await createClient();
   const { error } = await supabase
     .from("roommate_applications")
@@ -208,4 +215,30 @@ export async function makeRoommateListing(id: string) {
 
   revalidatePath("/admin/roommates");
   redirect(`/admin/listings/${listing.id}`);
+}
+
+// Public card approve / hide / refresh (14-day expiry). Writes the
+// migration-027 columns when they exist; before that, approval rides
+// in a private admin_note token so the feature works without SQL.
+export async function setPublicCard(id: string, action: string) {
+  const { publicCardBlocker, publicCardExpiry, withCardToken } = await import("@/lib/roommates");
+  const app = await loadApp(id);
+  if (!app) redirect("/admin/roommates?error=card");
+  if ((action === "approve" || action === "refresh") && publicCardBlocker(app)) {
+    redirect("/admin/roommates?error=card-blocked");
+  }
+  const expires = publicCardExpiry();
+  const status = action === "hide" ? "hidden" : "approved";
+  const supabase = await createClient();
+  const { error } = await supabase.from("roommate_applications").update({
+    public_card_status: status,
+    public_card_expires_at: status === "approved" ? expires : app.public_card_expires_at ?? null,
+    public_card_refreshed_at: new Date().toISOString(),
+  }).eq("id", id);
+  if (error) {
+    const { error: tokenError } = await supabase.from("roommate_applications")
+      .update({ admin_note: withCardToken(app.admin_note, status, expires) }).eq("id", id);
+    if (tokenError) { console.error("Public card save failed:", tokenError.message); redirect("/admin/roommates?error=card"); }
+  }
+  revalidatePath("/admin/roommates"); revalidatePath("/roommates");
 }

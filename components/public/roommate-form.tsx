@@ -490,9 +490,10 @@ export default function RoommateForm() {
             <label className="flex items-start gap-2.5 text-sm leading-5 font-medium">
               <input name="listing_permission" type="checkbox" className="mt-0.5 h-5 w-5 flex-none accent-brand-700" />
               <span>
-                FUT Homes may also list my room publicly on the website and channel to find a
-                roommate faster. (Only possible with a room video — no video, no site listing.
-                Your name and number stay private.)
+                FUT Homes may show a public roommate card for my room on the website and channel
+                to find a roommate faster, even without a video. (Area only — your name, number
+                and lodge name stay private. FUT Homes checks every card before it shows, and
+                students show interest through FUT Homes, not to you directly.)
               </span>
             </label>
           )}

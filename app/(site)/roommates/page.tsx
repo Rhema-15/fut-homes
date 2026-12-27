@@ -2,6 +2,15 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { ListingGrid } from "@/components/public/listing-card";
 import RoommateForm from "@/components/public/roommate-form";
+import RoommateCardInterest from "@/components/public/roommate-card-interest";
+import { FUT_HOMES_WHATSAPP, whatsappLink } from "@/lib/contact";
+import { isLocation, LOCATIONS } from "@/lib/locations";
+import { formatNaira } from "@/lib/options";
+import {
+  CLEANLINESS_OPTIONS, GENDERS, ROOM_TYPE_PREFS, SLEEP_OPTIONS, SOCIAL_OPTIONS,
+  STUDY_OPTIONS, isPublicCardLive, listedSharePrice, staySummary,
+  type RoommateApplication,
+} from "@/lib/roommates";
 import { SafetyWarning } from "@/components/public/site-chrome";
 import { searchListings } from "@/lib/public-data";
 import { secretClient } from "@/lib/supabase/admin";
@@ -48,9 +57,27 @@ async function lookingCount(): Promise<number> {
   }
 }
 
+// Approved public has-room cards. Server-side only; we pass the
+// browser a stripped card (area, price, lifestyle) — never name,
+// number or lodge.
+async function publicCards(): Promise<RoommateApplication[]> {
+  try {
+    const { data, error } = await secretClient()
+      .from("roommate_applications")
+      .select("*")
+      .eq("status", "new")
+      .eq("situation", "has_room")
+      .eq("listing_permission", true)
+      .order("created_at", { ascending: false })
+      .limit(60);
+    if (error || !data) return [];
+    return (data as RoommateApplication[]).filter((a) => isPublicCardLive(a)).slice(0, 12);
+  } catch { return []; }
+}
+
 export default async function RoommatesPage() {
   await connection();
-  const [sharedRooms, looking] = await Promise.all([
+  const [sharedRooms, looking, cards] = await Promise.all([
     searchListings({ campus: null, area: null, type: "shared", max: null, sort: "price" }, 12)
       .then((rooms) => rooms.filter((r) => r.status === "available").slice(0, 6))
       .catch((e) => {
@@ -58,6 +85,7 @@ export default async function RoommatesPage() {
         return [];
       }),
     lookingCount(),
+    publicCards(),
   ]);
 
   return (
@@ -94,12 +122,62 @@ export default async function RoommatesPage() {
         ))}
       </ol>
 
+
+      {cards.length > 0 && (
+        <section className="flex flex-col gap-3" aria-labelledby="cards-title">
+          <div className="flex flex-col gap-1">
+            <h2 id="cards-title" className="text-[22px] leading-[26px] font-extrabold tracking-[-0.03em]">
+              Students with a room, looking for a roommate
+            </h2>
+            <p className="max-w-2xl text-sm font-medium text-slate">
+              Checked by FUT Homes before showing. Area only — no names or numbers. Show interest
+              and FUT Homes handles the introduction. Inspection before payment, always.
+            </p>
+          </div>
+          <ul className="grid grid-cols-1 gap-3 min-[820px]:grid-cols-2 min-[1100px]:grid-cols-3">
+            {cards.map((card) => {
+              const area = isLocation(card.location) ? LOCATIONS[card.location].full : card.location;
+              const price = formatNaira(listedSharePrice(card));
+              const stay = staySummary(card);
+              const summary = `${GENDERS[card.gender]} roommate space in ${area}, ${price}`;
+              const wa = whatsappLink(FUT_HOMES_WHATSAPP,
+                `Hello FUT Homes, I am interested in the ${summary} roommate card on fut-homes.name.ng/roommates${stay ? ` (${stay})` : ""}. Please tell me the next step.`);
+              const chips = [SLEEP_OPTIONS[card.sleep as keyof typeof SLEEP_OPTIONS], STUDY_OPTIONS[card.study as keyof typeof STUDY_OPTIONS], CLEANLINESS_OPTIONS[card.cleanliness as keyof typeof CLEANLINESS_OPTIONS], SOCIAL_OPTIONS[card.social as keyof typeof SOCIAL_OPTIONS]].filter(Boolean);
+              return (
+                <li key={card.id} className="flex flex-col gap-3 rounded-[18px] border-2 border-ink bg-white p-4 shadow-sticker">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="rounded-full bg-sticker-mint px-2.5 py-1 text-xs font-extrabold">HAS ROOM</span>
+                    <span className="rounded-full bg-sticker-yellow px-2.5 py-1 text-right text-xs font-extrabold">
+                      {card.video_path ? "Video with FUT Homes" : "No video yet — inspection before payment"}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <h3 className="text-lg leading-6 font-extrabold">{GENDERS[card.gender]}{card.level ? ` · ${card.level}` : ""} · {area}</h3>
+                    <p className="text-sm font-medium text-slate">{ROOM_TYPE_PREFS[card.room_type_pref as keyof typeof ROOM_TYPE_PREFS] ?? card.room_type_pref}</p>
+                    {stay && <p className="text-sm font-bold">{stay}</p>}
+                  </div>
+                  <ul className="flex flex-wrap gap-1.5" aria-label="Lifestyle">
+                    {chips.map((c) => <li key={c} className="rounded-full border border-line bg-white px-2.5 py-1 text-xs font-bold">{c}</li>)}
+                  </ul>
+                  <div className="mt-auto flex flex-col gap-2">
+                    <p className="flex flex-wrap items-baseline gap-x-2"><span className="text-[22px] leading-6 font-extrabold">{price}</span><span className="text-sm font-bold text-slate">your share, total for the period</span></p>
+                    <RoommateCardInterest cardId={card.id} summary={summary} whatsappUrl={wa} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <section className="flex max-w-2xl flex-col gap-2 text-slate">
         <h2 className="text-lg font-extrabold text-ink">Your privacy</h2>
         <p>
-          Your details are never public — there is no list of students for anyone to browse. We
-          only share your name and WhatsApp number with a matched student after you both agree to
-          the introduction. Matching is same-gender by default.
+          Your name, number and lodge are never public. If you have a room and tick the
+          permission box, FUT Homes may show an area-only card below after checking it — students
+          show interest through FUT Homes, not to you directly, and cards expire after 14 days
+          unless refreshed. We only share your name and WhatsApp number with a matched student
+          after you both agree to the introduction. Matching is same-gender by default.
         </p>
       </section>
 

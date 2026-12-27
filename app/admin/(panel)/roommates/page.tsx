@@ -21,11 +21,15 @@ import {
   stayLabel,
   staySummary,
   suggestedMatches,
+  isPublicCardLive,
+  publicCardBlocker,
+  publicCardState,
+  stripCardToken,
   type RoommateApplication,
   type RoommateStatus,
 } from "@/lib/roommates";
 import { createClient } from "@/lib/supabase/server";
-import { makeRoommateListing, pairRoommates, saveRoommateNote, saveRoommateSituation, setRoommateStatus } from "./actions";
+import { makeRoommateListing, pairRoommates, saveRoommateNote, saveRoommateSituation, setPublicCard, setRoommateStatus } from "./actions";
 
 export const instant = false;
 
@@ -104,6 +108,11 @@ export default async function RoommatesAdminPage({
       .limit(1),
   ]);
   const applications = (data ?? []) as RoommateApplication[];
+  const { data: interestRows } = await supabase
+    .from("roommate_card_interests")
+    .select("id, application_id, name, whatsapp, created_at")
+    .order("created_at", { ascending: false }).limit(100);
+  const interests = (interestRows ?? []) as { id: string; application_id: string; name: string; whatsapp: string; created_at: string }[];
   const cheapestSharedTotal =
     cheapest && cheapest.length > 0 ? Number(cheapest[0].price) * 2 : null;
   const byId = new Map(applications.map((a) => [a.id, a]));
@@ -145,6 +154,12 @@ export default async function RoommatesAdminPage({
         </p>
       )}
 
+      {String(sp.error ?? "") === "card-blocked" && (
+        <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+          That card cannot go public yet. It needs has-room, owner permission ticked, area,
+          move-in date and length first.
+        </p>
+      )}
       {String(sp.error ?? "") === "pair" && (
         <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-semibold text-red-800">
           That pairing could not be made. Both students must still be looking and the same gender.
@@ -459,10 +474,48 @@ export default async function RoommatesAdminPage({
                   </div>
                 )}
 
+
+                {app.situation === "has_room" && (() => {
+                  const state = publicCardState(app);
+                  const live = isPublicCardLive(app);
+                  const blocker = publicCardBlocker(app);
+                  const mine = interests.filter((i) => i.application_id === app.id);
+                  return (
+                    <div className="flex flex-col gap-2 rounded-md bg-violet-50 p-3">
+                      <p className="font-semibold">
+                        Public roommate card: {live ? `LIVE until ${new Date(state.expiresAt!).toLocaleDateString("en-NG")}` : state.status === "approved" ? "Expired — refresh to show again" : state.status === "hidden" ? "Hidden" : "Not approved yet"}
+                        {mine.length ? ` · ${mine.length} interest${mine.length === 1 ? "" : "s"}` : ""}
+                      </p>
+                      <p className="text-neutral-600">Area only on the card — no name, number or lodge. {app.video_path ? "Video with FUT Homes." : "No video yet badge will show."} Expires in 14 days unless refreshed.</p>
+                      {blocker && <p className="font-semibold text-amber-800">{blocker}</p>}
+                      <div className="flex flex-wrap gap-2">
+                        <form action={setPublicCard.bind(null, app.id, live ? "refresh" : "approve")}>
+                          <button type="submit" disabled={!!blocker} className="min-h-11 rounded-md bg-violet-700 px-3 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-600">{live ? "Refresh 14 days" : "Approve public card"}</button>
+                        </form>
+                        {state.status === "approved" && (
+                          <form action={setPublicCard.bind(null, app.id, "hide")}>
+                            <button type="submit" className="min-h-11 rounded-md border border-neutral-300 bg-white px-3 py-2 font-medium text-red-700">Hide card</button>
+                          </form>
+                        )}
+                      </div>
+                      {mine.length > 0 && (
+                        <ul className="flex flex-col gap-1">
+                          {mine.map((i) => (
+                            <li key={i.id} className="flex flex-wrap items-center justify-between gap-2">
+                              <span>{i.name} · {new Date(i.created_at).toLocaleDateString("en-NG")}</span>
+                              <a className="font-semibold underline" target="_blank" rel="noopener noreferrer" href={whatsappLink(i.whatsapp, `Hello ${i.name.trim().split(/\s+/)[0]}, this is FUT Homes. You showed interest in a roommate card in ${locationLabel(app)}. Are you still interested?`)}>WhatsApp {formatWhatsapp(i.whatsapp)}</a>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 <form action={saveRoommateNote.bind(null, app.id)} className="flex items-center gap-2">
                   <input
                     name="admin_note"
-                    defaultValue={app.admin_note ?? ""}
+                    defaultValue={stripCardToken(app.admin_note)}
                     placeholder="Private note (only admin sees this)"
                     className="h-10 min-w-0 flex-1 rounded-md border border-neutral-300 px-2"
                   />

@@ -52,6 +52,11 @@ export type RoommateApplication = {
   stay_months?: number | null;
   listing_permission?: boolean | null;
   listing_id?: string | null;
+  // Migration 027 public card. Before it runs, approval state is kept
+  // in a private admin_note token so cards still work (see below).
+  public_card_status?: PublicCardStatus | null;
+  public_card_expires_at?: string | null;
+  public_card_refreshed_at?: string | null;
   status: RoommateStatus;
   matched_with: string | null;
   admin_note: string | null;
@@ -256,4 +261,44 @@ export function makeListingBlocker(app: RoommateApplication): string | null {
   if (!app.move_in_date || !app.stay_months) return "Add move-in date and length of stay first.";
   if (app.location === "anywhere") return "Set the room's area first.";
   return null;
+}
+
+// ---- Public roommate cards (CEO approved 2026-12-27) ----
+// SpareRoom pattern: room-offered ads are public, contact stays
+// through the platform, ads expire and must be renewed, taken rooms
+// come down. FUT Homes version: owner permission required, area only
+// (never name, number or lodge), admin approves each card, interest
+// goes through FUT Homes, card expires after 14 days unless refreshed.
+export type PublicCardStatus = "pending" | "approved" | "hidden";
+export const PUBLIC_CARD_DAYS = 14;
+const CARD_TOKEN = /\[CARD:(approved|hidden):([0-9T:.Z-]+)\]/;
+
+export function publicCardState(app: RoommateApplication): { status: PublicCardStatus; expiresAt: string | null } {
+  if (app.public_card_status) return { status: app.public_card_status, expiresAt: app.public_card_expires_at ?? null };
+  const m = CARD_TOKEN.exec(app.admin_note ?? "");
+  if (m) return { status: m[1] as PublicCardStatus, expiresAt: m[2] };
+  return { status: "pending", expiresAt: null };
+}
+export function withCardToken(note: string | null, status: "approved" | "hidden", expiresAt: string): string {
+  const clean = (note ?? "").replace(CARD_TOKEN, "").trim();
+  return `[CARD:${status}:${expiresAt}]${clean ? " " + clean : ""}`.slice(0, 1000);
+}
+export function stripCardToken(note: string | null): string {
+  return (note ?? "").replace(CARD_TOKEN, "").trim();
+}
+export function publicCardBlocker(app: RoommateApplication): string | null {
+  if (app.situation !== "has_room") return "Only a has-room student gets a public card.";
+  if (app.status !== "new") return "Student is no longer looking.";
+  if (!app.listing_permission) return "Owner permission not given yet — ask first, then tick Listing permission.";
+  if (app.location === "anywhere") return "Set the room's area first.";
+  if (!app.move_in_date || !app.stay_months) return "Add move-in date and length first.";
+  return null;
+}
+export function isPublicCardLive(app: RoommateApplication, now = new Date()): boolean {
+  if (publicCardBlocker(app)) return false;
+  const { status, expiresAt } = publicCardState(app);
+  return status === "approved" && !!expiresAt && new Date(expiresAt) > now;
+}
+export function publicCardExpiry(from = new Date()): string {
+  return new Date(from.getTime() + PUBLIC_CARD_DAYS * 86_400_000).toISOString();
 }
