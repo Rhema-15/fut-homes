@@ -84,14 +84,24 @@ export async function saveRoommateSituation(id: string, formData: FormData) {
   const raw = String(formData.get("situation") ?? "");
   const situation = raw === "has_room" || raw === "needs_room" ? raw : null;
   const lodge = String(formData.get("lodge_name") ?? "").trim().slice(0, 120);
+  const moveIn = String(formData.get("move_in_date") ?? "").trim();
+  const stayRaw = String(formData.get("stay_months") ?? "").trim();
+  const stayMonths = stayRaw ? Number(stayRaw) : null;
+  const permission = formData.get("listing_permission") === "on";
   const supabase = await createClient();
   const { error } = await supabase
     .from("roommate_applications")
-    .update({ situation, lodge_name: situation === "has_room" && lodge ? lodge : null })
+    .update({
+      situation,
+      lodge_name: situation === "has_room" && lodge ? lodge : null,
+      move_in_date: /^\d{4}-\d{2}-\d{2}$/.test(moveIn) ? moveIn : null,
+      stay_months: stayMonths && stayMonths >= 1 && stayMonths <= 12 ? stayMonths : null,
+      listing_permission: situation === "has_room" ? permission : false,
+    })
     .eq("id", id);
   if (error) {
     console.error("Roommate situation save failed:", error.message);
-    // Columns arrive with migration 025; until Rhema runs it, say so
+    // Columns arrive with migrations 025/026; until Rhema runs it, say so
     // plainly instead of pretending the value saved.
     redirect("/admin/roommates?error=situation-sql");
   }
@@ -108,4 +118,94 @@ export async function saveRoommateNote(id: string, formData: FormData) {
     .eq("id", id);
   if (error) console.error("Roommate note save failed:", error.message);
   revalidatePath("/admin/roommates");
+}
+
+// Turns a has-room application into a hidden draft listing, like IT
+// rooms. Rhema's rule: no video = no site listing, and the student
+// must have given listing permission. Draft stays hidden; Rhema
+// checks it and publishes himself. Draft price already includes
+// the standard ₦10,000 roommate markup on the owner's amount.
+export async function makeRoommateListing(id: string) {
+  const { ROOMMATE_MARKUP, listedSharePrice, makeListingBlocker, staySummary } =
+    await import("@/lib/roommates");
+  const { LOCATIONS, isLocation } = await import("@/lib/locations");
+  const { formatNaira } = await import("@/lib/options");
+  const app = await loadApp(id);
+  if (!app) redirect("/admin/roommates?error=listing");
+  if (app.listing_id) redirect(`/admin/listings/${app.listing_id}`);
+  if (makeListingBlocker(app)) redirect("/admin/roommates?error=listing-blocked");
+
+  const supabase = await createClient();
+  let agentId: string | null = null;
+  const { data: same } = await supabase.from("agents").select("id").eq("whatsapp", app.whatsapp).limit(1);
+  if (same && same.length) {
+    agentId = same[0].id;
+  } else {
+    const { data: agent, error: agentError } = await supabase
+      .from("agents")
+      .insert({
+        name: `Roommate — ${app.name}`,
+        whatsapp: app.whatsapp,
+        long_time_poster: false,
+        still_posting: false,
+        students_confirmed: false,
+        is_trusted: false,
+        verification_level: "id_verified",
+      })
+      .select("id")
+      .single();
+    if (agentError || !agent) {
+      console.error("Roommate agent create failed:", agentError?.message);
+      redirect("/admin/roommates?error=listing");
+    }
+    agentId = agent.id;
+  }
+
+  const locationLabel = isLocation(app.location) ? LOCATIONS[app.location].label : app.location;
+  const campus = app.location === "bosso" || app.location === "gidan_mangoro" ? "bosso" : "gidan_kwano";
+  const stay = staySummary(app);
+  const note = [
+    `Roommate has-room application — student ${app.name} (${app.whatsapp})${app.level ? `, ${app.level}` : ""}.`,
+    `Owner amount ${formatNaira(app.budget)} + ${formatNaira(ROOMMATE_MARKUP)} FUT Homes markup = ${formatNaira(listedSharePrice(app))} listed total for the share period (markup already included in price).`,
+    stay ? `${stay}.` : null,
+    app.lodge_name ? `Lodge: ${app.lodge_name}.` : null,
+    "Listing permission given. Video supplied by student — check it matches the room before publishing.",
+    app.notes ? `Student note: ${app.notes}` : null,
+  ].filter(Boolean).join(" ");
+
+  const { data: listing, error: listingError } = await supabase
+    .from("listings")
+    .insert({
+      agent_id: agentId,
+      title: `${app.gender === "female" ? "Female" : "Male"} roommate needed${app.lodge_name ? ` — ${app.lodge_name}` : ""}, ${locationLabel}`,
+      room_type: "shared",
+      campus,
+      location: app.location,
+      area: app.lodge_name,
+      price: listedSharePrice(app),
+      rent_months: app.stay_months,
+      roommate_gender: app.gender,
+      spaces_left: 1,
+      description: app.notes,
+      fees_note: stay ? `${stay}. Price is the total share for this period.` : null,
+      video_path: app.video_path,
+      admin_note: note,
+      is_published: false,
+      status: "available",
+    })
+    .select("id")
+    .single();
+  if (listingError || !listing) {
+    console.error("Roommate listing draft failed:", listingError?.message);
+    redirect("/admin/roommates?error=listing");
+  }
+
+  const { error: updateError } = await supabase
+    .from("roommate_applications")
+    .update({ listing_id: listing.id })
+    .eq("id", id);
+  if (updateError) console.error("Roommate listing link failed:", updateError.message);
+
+  revalidatePath("/admin/roommates");
+  redirect(`/admin/listings/${listing.id}`);
 }

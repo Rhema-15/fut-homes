@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LOCATIONS } from "@/lib/locations";
+import DatePicker, { formatDate } from "@/components/public/date-picker";
 import { MAX_VIDEO_BYTES, compressVideo } from "@/lib/compress-video";
 import { createClient } from "@/lib/supabase/client";
 // Same signed-upload route the IT rooms form uses (server picks the
@@ -13,6 +14,8 @@ import {
   LEVELS,
   ROOM_TYPE_PREFS,
   SITUATIONS,
+  stayEndDate,
+  stayLabel,
   SLEEP_OPTIONS,
   SOCIAL_OPTIONS,
   STUDY_OPTIONS,
@@ -48,6 +51,119 @@ const SITUATION_CARDS: { id: RoommateSituation; title: string; text: string }[] 
   },
 ];
 
+// Stay length slider, 1–12 months. Rhema's rule: magnetic points at
+// 6 months and 1 year — dragging or tapping near them (within a
+// month) snaps onto them, since those are the lengths students
+// actually pick. Keyboard arrows do not snap, so every month stays
+// reachable without a pointer.
+const MAGNET_MONTHS = [6, 12];
+const tickLeft = (months: number) => `${((months - 1) / 11) * 100}%`;
+
+function StayLengthSlider({
+  id,
+  labelText,
+  value,
+  onChange,
+}: {
+  id: string;
+  labelText: string;
+  value: number;
+  onChange: (months: number) => void;
+}) {
+  const pointerActive = useRef(false);
+
+  function handleChange(raw: number) {
+    if (pointerActive.current) {
+      const magnet = MAGNET_MONTHS.find((m) => Math.abs(raw - m) <= 1);
+      if (magnet) {
+        onChange(magnet);
+        return;
+      }
+    }
+    onChange(raw);
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="flex items-center justify-between gap-3">
+        <label htmlFor={id} className="text-sm font-semibold">
+          {labelText}
+        </label>
+        <output
+          htmlFor={id}
+          aria-live="polite"
+          className={`rounded-full border-2 border-ink px-2.5 py-0.5 text-sm font-extrabold ${
+            MAGNET_MONTHS.includes(value) ? "bg-sticker-yellow" : "bg-brand-50"
+          }`}
+        >
+          {stayLabel(value)}
+        </output>
+      </span>
+      <input
+        id={id}
+        name="stay_months"
+        type="range"
+        min={1}
+        max={12}
+        step={1}
+        value={value}
+        aria-label={labelText}
+        aria-valuetext={stayLabel(value) ?? undefined}
+        onChange={(e) => handleChange(Number(e.target.value))}
+        onPointerDown={() => {
+          pointerActive.current = true;
+        }}
+        onPointerUp={() => {
+          // Let the click's change event land before unsnapping.
+          setTimeout(() => {
+            pointerActive.current = false;
+          }, 0);
+        }}
+        onPointerCancel={() => {
+          pointerActive.current = false;
+        }}
+        onKeyDown={() => {
+          pointerActive.current = false;
+        }}
+        className="stay-slider"
+        style={{ "--fill": tickLeft(value) } as React.CSSProperties}
+      />
+      <div className="relative h-9 text-xs font-semibold text-muted" aria-hidden="true">
+        <span className="absolute top-3.5 left-0">1 month</span>
+        {MAGNET_MONTHS.map((m) => (
+          <span
+            key={m}
+            className={`absolute flex flex-col gap-0.5 ${
+              m === 12 ? "-translate-x-full items-end" : "-translate-x-1/2 items-center"
+            }`}
+            style={{ left: tickLeft(m) }}
+          >
+            <span className={`h-2.5 w-0.5 ${value === m ? "bg-brand-700" : "bg-ink"}`} />
+            <span className={value === m ? "font-extrabold text-brand-700" : undefined}>
+              {m === 6 ? "6 months" : "1 year"}
+            </span>
+          </span>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {MAGNET_MONTHS.map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => onChange(m)}
+            aria-pressed={value === m}
+            className={`rounded-full border-2 border-ink px-3 py-1 text-sm font-extrabold ${
+              value === m ? "bg-brand-700 text-white" : "bg-white"
+            }`}
+          >
+            {m === 6 ? "6 months" : "1 year"}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // "Find me a roommate." First question is the SpareRoom split:
 // has a room (room for rent) vs needs a room (room wanted) — the
 // rest of the form follows from that answer. No account; FUT Homes
@@ -62,6 +178,11 @@ export default function RoommateForm() {
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const hasRoom = situation === "has_room";
+  const today = new Date();
+  const todayYmd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const [moveIn, setMoveIn] = useState(todayYmd);
+  const [stayMonths, setStayMonths] = useState(12);
+  const endDate = stayEndDate(moveIn, stayMonths);
 
   async function handleVideo(event: React.ChangeEvent<HTMLInputElement>) {
     const el = event.currentTarget;
@@ -114,6 +235,9 @@ export default function RoommateForm() {
           situation,
           lodge_name: hasRoom ? fd.get("lodge_name") : "",
           video_path: hasRoom ? videoPath : "",
+          move_in_date: moveIn,
+          stay_months: String(stayMonths),
+          listing_permission: hasRoom && fd.get("listing_permission") === "on",
           name: fd.get("name"),
           whatsapp: fd.get("whatsapp"),
           email: fd.get("email"),
@@ -236,8 +360,8 @@ export default function RoommateForm() {
             </label>
             <label className={label}>
               {hasRoom
-                ? "Share price per year (what your roommate pays)"
-                : "Your budget per year (your share)"}
+                ? "Amount you want for your share, total for the period below (FUT Homes adds its ₦10,000 fee on top for the roommate)"
+                : "Your total budget for the period below (your share)"}
               <input
                 name="budget"
                 required
@@ -316,6 +440,23 @@ export default function RoommateForm() {
             </select>
           </label>
 
+          <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2">
+            <div className={label}>
+              {hasRoom ? "Roommate can move in from" : "Earliest you can move in"}
+              <DatePicker name="move_in_date" label="Move-in" value={moveIn} onChange={setMoveIn} min={todayYmd} />
+            </div>
+          </div>
+          <StayLengthSlider
+            id="stay-months"
+            labelText={hasRoom ? "Length the share covers" : "Length you want to stay"}
+            value={stayMonths}
+            onChange={setStayMonths}
+          />
+          <p className="rounded-md bg-brand-50 px-3 py-2 text-sm font-semibold" aria-live="polite">
+            {hasRoom ? "Share period" : "Stay period"}: {formatDate(moveIn)} to {endDate ? formatDate(endDate) : "—"} ({stayLabel(stayMonths)}).
+            The price above is the total for this whole period.
+          </p>
+
           {hasRoom && (
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-semibold">Video of your room (optional)</span>
@@ -343,6 +484,17 @@ export default function RoommateForm() {
                 </p>
               )}
             </div>
+          )}
+
+          {hasRoom && (
+            <label className="flex items-start gap-2.5 text-sm leading-5 font-medium">
+              <input name="listing_permission" type="checkbox" className="mt-0.5 h-5 w-5 flex-none accent-brand-700" />
+              <span>
+                FUT Homes may also list my room publicly on the website and channel to find a
+                roommate faster. (Only possible with a room video — no video, no site listing.
+                Your name and number stay private.)
+              </span>
+            </label>
           )}
 
           <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2">

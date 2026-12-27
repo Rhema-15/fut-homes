@@ -41,10 +41,31 @@ export type RoommateApplication = {
   situation?: RoommateSituation | null;
   lodge_name?: string | null;
   video_path?: string | null;
+  // Migration 026: a has-room application is basically a listing, so
+  // it needs the listing facts — when the roommate can move in, how
+  // long the share covers, and permission to list it publicly.
+  // budget is the TOTAL amount for stay_months (legacy rows were
+  // per year, stay_months null). For has_room it is the OWNER's
+  // amount; the public/listed share adds ROOMMATE_MARKUP. For
+  // needs_room it is the seeker's total budget.
+  move_in_date?: string | null; // YYYY-MM-DD
+  stay_months?: number | null;
+  listing_permission?: boolean | null;
+  listing_id?: string | null;
   status: RoommateStatus;
   matched_with: string | null;
   admin_note: string | null;
 };
+
+// Rhema's standard roommate markup (2026-12-27): a has-room
+// student enters the amount they want; FUT Homes lists the share
+// at owner amount + ₦10,000. Matching uses the listed total, so a
+// seeker's budget is checked against what they would actually pay.
+export const ROOMMATE_MARKUP = 10_000;
+
+export function listedSharePrice(app: Pick<RoommateApplication, "budget" | "situation">): number {
+  return app.situation === "has_room" ? app.budget + ROOMMATE_MARKUP : app.budget;
+}
 
 export const GENDERS = { male: "Male", female: "Female" } as const;
 
@@ -126,13 +147,15 @@ export function suggestedMatches(
     const locationOk =
       app.location === "anywhere" || other.location === "anywhere" || app.location === other.location;
     if (!locationOk) continue;
-    const combined = app.budget + other.budget;
-    const within40 = Math.min(app.budget, other.budget) >= 0.6 * Math.max(app.budget, other.budget);
+    const appPrice = listedSharePrice(app);
+    const otherPrice = listedSharePrice(other);
+    const combined = appPrice + otherPrice;
+    const within40 = Math.min(appPrice, otherPrice) >= 0.6 * Math.max(appPrice, otherPrice);
     const reachesRoom = cheapestSharedTotal !== null && combined >= cheapestSharedTotal;
     if (!within40 && !reachesRoom) continue;
     // Has-room + needs-room: the seeker's budget must cover (nearly)
-    // the share price the room holder is asking — budget field means
-    // "share price" for has_room and "my budget" for needs_room.
+    // the LISTED share total (owner amount + ₦10,000 markup) — what
+    // the seeker would actually pay.
     const pairKind: RoommateSuggestion["pairKind"] =
       app.situation && other.situation
         ? app.situation !== other.situation
@@ -142,7 +165,7 @@ export function suggestedMatches(
     if (pairKind === "has+needs") {
       const holder = app.situation === "has_room" ? app : other;
       const seeker = holder === app ? other : app;
-      if (seeker.budget < 0.9 * holder.budget) continue;
+      if (seeker.budget < 0.9 * listedSharePrice(holder)) continue;
     }
     const matchedOn: string[] = [];
     for (const [key, label] of fields) {
@@ -157,7 +180,7 @@ export function suggestedMatches(
       combinedBudget: combined,
       pairKind,
       pairRank: pairKind === "has+needs" ? 0 : pairKind === "unknown" ? 1 : 2,
-      budgetGap: Math.abs(app.budget - other.budget),
+      budgetGap: Math.abs(appPrice - otherPrice),
     });
   }
   return out
@@ -180,4 +203,57 @@ export function roommateWhatsappMessage(app: RoommateApplication): string {
     return `Hello ${first}, this is FUT Homes. You asked us to find a roommate for your room${app.lodge_name ? ` at ${app.lodge_name}` : ""}. We are looking through the students who applied and will introduce you on WhatsApp once we find someone who fits. Please tell us if the room gets taken.`;
   }
   return `Hello ${first}, this is FUT Homes. You asked us to find you a roommate. We are looking through the students who applied and will introduce you on WhatsApp once we find someone who fits your budget and area. Please tell us if anything changes.`;
+}
+
+// Every whole month 1–12: the public form is a slider (magnetic at
+// 6 and 12), admin keeps a plain select of the same values.
+export const STAY_MONTH_OPTIONS: readonly number[] = Array.from({ length: 12 }, (_, i) => i + 1);
+
+export function stayLabel(months: number | null | undefined): string | null {
+  if (!months) return null;
+  if (months === 12) return "12 months (1 year)";
+  return `${months} month${months === 1 ? "" : "s"}`;
+}
+
+// Exact end date: move-in + stay length, never "about". Uses UTC so
+// the calendar date never shifts with timezone.
+export function stayEndDate(moveIn: string | null | undefined, months: number | null | undefined): string | null {
+  if (!moveIn || !months) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(moveIn);
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1 + months, Number(m[3])));
+  return d.toISOString().slice(0, 10);
+}
+
+export function formatStayDate(ymd: string | null | undefined): string | null {
+  if (!ymd) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return ymd;
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}`;
+}
+
+// "Move in 4 Jan 2027 · 12 months · ends 4 Jan 2028" or null.
+export function staySummary(app: Pick<RoommateApplication, "move_in_date" | "stay_months">): string | null {
+  const parts: string[] = [];
+  if (app.move_in_date) parts.push(`Move in ${formatStayDate(app.move_in_date)}`);
+  const label = stayLabel(app.stay_months);
+  if (label) parts.push(label);
+  const end = stayEndDate(app.move_in_date, app.stay_months);
+  if (end) parts.push(`ends ${formatStayDate(end)}`);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+// Why "Make listing" is blocked, or null when it can proceed.
+// Rhema's rule: no video = no site listing.
+export function makeListingBlocker(app: RoommateApplication): string | null {
+  if (app.listing_id) return null;
+  if (app.situation !== "has_room") return "Only a has-room student can become a listing.";
+  if (!("listing_permission" in app)) return "Run migration 026 in Supabase first.";
+  if (!app.video_path) return "No video — no site listing. Ask for a room video first.";
+  if (!app.listing_permission) return "Student has not given permission to list the room publicly.";
+  if (!app.lodge_name) return "Add the lodge name first.";
+  if (!app.move_in_date || !app.stay_months) return "Add move-in date and length of stay first.";
+  if (app.location === "anywhere") return "Set the room's area first.";
+  return null;
 }

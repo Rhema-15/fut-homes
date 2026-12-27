@@ -9,7 +9,12 @@ import {
   SITUATIONS,
   SLEEP_OPTIONS,
   SOCIAL_OPTIONS,
+  STAY_MONTH_OPTIONS,
   STUDY_OPTIONS,
+  formatStayDate,
+  stayEndDate,
+  ROOMMATE_MARKUP,
+  stayLabel,
 } from "@/lib/roommates";
 import { createClient } from "@/lib/supabase/server";
 import { secretClient } from "@/lib/supabase/admin";
@@ -70,6 +75,9 @@ export async function POST(req: Request) {
   const lodgeName = str(body.lodge_name);
   const videoPath = str(body.video_path);
   const consent = body.consent === true;
+  const moveInDate = str(body.move_in_date);
+  const stayMonths = Number(str(body.stay_months));
+  const listingPermission = body.listing_permission === true;
 
   const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
   if (name.length < 2) return bad("Enter your name.");
@@ -97,8 +105,8 @@ export async function POST(req: Request) {
   if (!budget || budget <= 0) {
     return bad(
       situation === "has_room"
-        ? "Enter the share price per year — what your roommate will pay."
-        : "Enter your budget per year — what you can pay for your share.",
+        ? "Enter the amount you want for your share, total for the period."
+        : "Enter your total budget for the period — what you can pay for your share.",
     );
   }
   if (budget > 5_000_000) return bad("That budget looks too high for one share. Check it and try again.");
@@ -108,6 +116,12 @@ export async function POST(req: Request) {
   if (!isOneOf(STUDY_OPTIONS, study)) return bad("Tell us your study style.");
   if (!isOneOf(CLEANLINESS_OPTIONS, cleanliness)) return bad("Tell us your cleanliness style.");
   if (!isOneOf(SOCIAL_OPTIONS, social)) return bad("Tell us your social style.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(moveInDate) || Number.isNaN(Date.parse(moveInDate))) {
+    return bad(situation === "has_room" ? "Pick the date your roommate can move in." : "Pick the earliest date you can move in.");
+  }
+  if (!(STAY_MONTH_OPTIONS as readonly number[]).includes(stayMonths)) {
+    return bad("Pick how long the share covers, in months.");
+  }
   if (!consent) {
     return bad("Please tick the box so we can contact you and introduce you to a matched student.");
   }
@@ -116,6 +130,9 @@ export async function POST(req: Request) {
     situation,
     lodge_name: situation === "has_room" ? lodgeName.slice(0, 120) : null,
     video_path: situation === "has_room" && videoPath ? videoPath : null,
+    move_in_date: moveInDate,
+    stay_months: stayMonths,
+    listing_permission: situation === "has_room" ? listingPermission : false,
     name: name.slice(0, 120),
     whatsapp,
     email: email || null,
@@ -140,7 +157,7 @@ export async function POST(req: Request) {
     db = await createClient();
   }
   let { error } = await db.from("roommate_applications").insert(row);
-  // Migration 025 not run yet (situation/lodge/video columns missing):
+  // Migrations 025/026 not run yet (situation/lodge/video/length columns missing):
   // save anyway, with the situation written into the note, so no
   // application is lost and admin can still see has-room vs needs-room.
   if (error && (error.code === "42703" || error.code === "PGRST204")) {
@@ -148,10 +165,13 @@ export async function POST(req: Request) {
     delete legacyRow.situation;
     delete legacyRow.lodge_name;
     delete legacyRow.video_path;
+    delete legacyRow.move_in_date;
+    delete legacyRow.stay_months;
+    delete legacyRow.listing_permission;
     const tag =
       situation === "has_room"
-        ? `[HAS ROOM${lodgeName ? ` · ${lodgeName.slice(0, 120)}` : ""}${videoPath ? " · video sent" : " · no video yet"}]`
-        : "[NEEDS ROOM]";
+        ? `[HAS ROOM${lodgeName ? ` · ${lodgeName.slice(0, 120)}` : ""} · move in ${moveInDate} · ${stayMonths} months${listingPermission ? " · listing permission yes" : ""}${videoPath ? " · video sent" : " · no video yet"}]`
+        : `[NEEDS ROOM · move in ${moveInDate} · ${stayMonths} months]`;
     const retry = await db.from("roommate_applications").insert({
       ...legacyRow,
       notes: [tag, row.notes].filter(Boolean).join(" ").slice(0, 1000),
@@ -179,8 +199,8 @@ export async function POST(req: Request) {
   const locationLabel = location === "anywhere" ? "Anywhere" : LOCATIONS[location].full;
   const summary =
     situation === "has_room"
-      ? `HAS ROOM · ${lodgeName} · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · share ${formatNaira(budget)}/year · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}${videoPath ? " · video added" : " · no video yet"}`
-      : `NEEDS ROOM · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · ${formatNaira(budget)}/year share · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}`;
+      ? `HAS ROOM · ${lodgeName} · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · owner ${formatNaira(budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup = ${formatNaira(budget + ROOMMATE_MARKUP)} listed total · move in ${formatStayDate(moveInDate)} · ${stayLabel(stayMonths)} · ends ${formatStayDate(stayEndDate(moveInDate, stayMonths))} · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}${listingPermission ? " · listing permission yes" : ""}${videoPath ? " · video added" : " · no video yet"}`
+      : `NEEDS ROOM · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · ${formatNaira(budget)} total share · move in ${formatStayDate(moveInDate)} · ${stayLabel(stayMonths)} · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}`;
   after(async () => {
     const { sendAdminRoommateAlert, sendRoommateConfirmation } = await import("@/lib/email");
     const { upsertContact } = await import("@/lib/contacts");

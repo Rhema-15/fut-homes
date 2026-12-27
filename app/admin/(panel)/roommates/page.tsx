@@ -13,13 +13,19 @@ import {
   SLEEP_OPTIONS,
   SOCIAL_OPTIONS,
   STUDY_OPTIONS,
+  STAY_MONTH_OPTIONS,
+  ROOMMATE_MARKUP,
+  listedSharePrice,
+  makeListingBlocker,
   roommateWhatsappMessage,
+  stayLabel,
+  staySummary,
   suggestedMatches,
   type RoommateApplication,
   type RoommateStatus,
 } from "@/lib/roommates";
 import { createClient } from "@/lib/supabase/server";
-import { pairRoommates, saveRoommateNote, saveRoommateSituation, setRoommateStatus } from "./actions";
+import { makeRoommateListing, pairRoommates, saveRoommateNote, saveRoommateSituation, setRoommateStatus } from "./actions";
 
 export const instant = false;
 
@@ -122,8 +128,20 @@ export default async function RoommatesAdminPage({
 
       {String(sp.error ?? "") === "situation-sql" && (
         <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm font-semibold text-amber-800">
-          That value could not save yet — run migration 025 in Supabase first (SQL Editor → New
+          That value could not save yet — run migrations 025/026 in Supabase first (SQL Editor → New
           query → paste → Run), then save again.
+        </p>
+      )}
+
+      {String(sp.error ?? "") === "listing-blocked" && (
+        <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+          That room cannot become a listing yet. No video means no site listing, and the student
+          must give listing permission, lodge name, move-in date and length first.
+        </p>
+      )}
+      {String(sp.error ?? "") === "listing" && (
+        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-semibold text-red-800">
+          The listing draft could not be created. Check the application and try again.
         </p>
       )}
 
@@ -183,13 +201,23 @@ export default async function RoommatesAdminPage({
                 </div>
 
                 <p className="text-lg font-semibold">
-                  {formatNaira(app.budget)}{" "}
+                  {formatNaira(listedSharePrice(app))}{" "}
                   <span className="text-sm font-normal text-neutral-500">
-                    {app.situation === "has_room" ? "/year share price" : "/year share budget"} ·{" "}
-                    {locationLabel(app)} · {labelOf(ROOM_TYPE_PREFS, app.room_type_pref)}
+                    {app.situation === "has_room"
+                      ? `listed total = owner ${formatNaira(app.budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup`
+                      : "share budget"}{" "}
+                    {app.stay_months
+                      ? `· total for ${stayLabel(app.stay_months)}`
+                      : "· /year (length not stated — ask)"}{" "}
+                    · {locationLabel(app)} · {labelOf(ROOM_TYPE_PREFS, app.room_type_pref)}
                     {app.situation === "has_room" && app.lodge_name ? ` · Lodge: ${app.lodge_name}` : ""}
                   </span>
                 </p>
+                {staySummary(app) ? (
+                  <p className="font-semibold text-neutral-800">{staySummary(app)}</p>
+                ) : (
+                  <p className="font-semibold text-amber-800">Move-in / length not stated — ask.</p>
+                )}
                 {app.situation === "has_room" && (
                   <p className="text-neutral-700">
                     {app.video_path ? (
@@ -272,7 +300,7 @@ export default async function RoommatesAdminPage({
                               <strong>{s.app.name}</strong>{" "}
                               <SituationBadge app={s.app} />{" "}
                               {s.pairKind === "has+needs" ? "· has+needs pair " : ""}
-                              {s.app.level ? ` · ${s.app.level}` : ""} · {formatNaira(s.app.budget)}/yr ·{" "}
+                              {s.app.level ? ` · ${s.app.level}` : ""} · {formatNaira(listedSharePrice(s.app))}{s.app.situation === "has_room" ? " listed" : " budget"} ·{" "}
                               {locationLabel(s.app)} · together {formatNaira(s.combinedBudget)} ·{" "}
                               {s.score}/4 lifestyle ({s.matchedOn.join(", ") || "none"})
                             </span>
@@ -316,7 +344,7 @@ export default async function RoommatesAdminPage({
                         {openOthers.map((o) => (
                           <option key={o.id} value={o.id}>
                             {o.name} · {o.situation ? SITUATION_BADGE[o.situation] : "Not stated"} ·{" "}
-                            {formatNaira(o.budget)} · {locationLabel(o)}
+                            {formatNaira(listedSharePrice(o))}{o.situation === "has_room" ? " listed" : ""} · {locationLabel(o)}
                           </option>
                         ))}
                       </select>
@@ -371,10 +399,65 @@ export default async function RoommatesAdminPage({
                     placeholder="Lodge name (if has room)"
                     className="h-10 min-w-0 flex-1 rounded-md border border-neutral-300 px-2"
                   />
+                  <label className="flex items-center gap-1.5">
+                    Move in
+                    <input
+                      type="date"
+                      name="move_in_date"
+                      defaultValue={app.move_in_date ?? ""}
+                      className="h-10 rounded-md border border-neutral-300 px-2"
+                    />
+                  </label>
+                  <select
+                    name="stay_months"
+                    defaultValue={app.stay_months ?? ""}
+                    aria-label={`Length of stay for ${app.name}`}
+                    className="h-10 rounded-md border border-neutral-300 px-2"
+                  >
+                    <option value="">Length not stated</option>
+                    {STAY_MONTH_OPTIONS.map((m) => (
+                      <option key={m} value={m}>{stayLabel(m)}</option>
+                    ))}
+                  </select>
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      name="listing_permission"
+                      defaultChecked={app.listing_permission === true}
+                      className="h-5 w-5 accent-green-700"
+                    />
+                    Listing permission
+                  </label>
                   <button type="submit" className="rounded-md bg-neutral-900 px-3 py-2 font-medium text-white">
                     Save
                   </button>
                 </form>
+
+                {app.situation === "has_room" && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-md bg-neutral-50 p-3">
+                    {app.listing_id ? (
+                      <Link href={`/admin/listings/${app.listing_id}`} className="rounded-md bg-green-700 px-3 py-2 font-medium text-white">
+                        Open listing draft
+                      </Link>
+                    ) : (
+                      <>
+                        <form action={makeRoommateListing.bind(null, app.id)}>
+                          <button
+                            type="submit"
+                            disabled={makeListingBlocker(app) !== null}
+                            className="rounded-md bg-green-700 px-3 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-600"
+                          >
+                            Make listing draft
+                          </button>
+                        </form>
+                        <span className="text-neutral-600">
+                          {makeListingBlocker(app) ??
+                            `Creates a hidden draft listing with the video at ${formatNaira(listedSharePrice(app))} (owner ${formatNaira(app.budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup included); check and publish.`}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                )}
 
                 <form action={saveRoommateNote.bind(null, app.id)} className="flex items-center gap-2">
                   <input
