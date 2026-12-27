@@ -5,6 +5,22 @@
 
 export type RoommateStatus = "new" | "matched" | "closed";
 
+// The first split, like SpareRoom's "rooms for rent" vs "room wanted":
+// a student either HAS a room and needs a roommate, or NEEDS a room
+// and a roommate. Legacy applications (before 2026-12-27) have null —
+// admin shows "Not stated — ask" rather than guessing.
+export type RoommateSituation = "has_room" | "needs_room";
+
+export const SITUATIONS: Record<RoommateSituation, string> = {
+  has_room: "I have a room, I need a roommate",
+  needs_room: "I need a room and a roommate",
+};
+
+export const SITUATION_BADGE: Record<RoommateSituation, string> = {
+  has_room: "HAS ROOM",
+  needs_room: "NEEDS ROOM",
+};
+
 export type RoommateApplication = {
   id: string;
   created_at: string;
@@ -21,6 +37,10 @@ export type RoommateApplication = {
   cleanliness: string;
   social: string;
   notes: string | null;
+  // Optional so rows read before migration 025 (or legacy rows) type-check.
+  situation?: RoommateSituation | null;
+  lodge_name?: string | null;
+  video_path?: string | null;
   status: RoommateStatus;
   matched_with: string | null;
   admin_note: string | null;
@@ -71,6 +91,9 @@ export type RoommateSuggestion = {
   score: number; // lifestyle answers that match, out of 4
   matchedOn: string[]; // e.g. ["sleep", "cleanliness"]
   combinedBudget: number;
+  // "has+needs" pairs first, then pairs involving a legacy unknown,
+  // then same-situation pairs (two seekers splitting a new room).
+  pairKind: "has+needs" | "unknown" | "same";
 };
 
 // Suggested matches for one open application, for Rhema to review —
@@ -96,7 +119,7 @@ export function suggestedMatches(
     ["cleanliness", "cleanliness"],
     ["social", "social"],
   ] as const;
-  const out: (RoommateSuggestion & { budgetGap: number })[] = [];
+  const out: (RoommateSuggestion & { budgetGap: number; pairRank: number })[] = [];
   for (const other of all) {
     if (other.id === app.id || other.status !== "new") continue;
     if (other.gender !== app.gender) continue;
@@ -107,6 +130,20 @@ export function suggestedMatches(
     const within40 = Math.min(app.budget, other.budget) >= 0.6 * Math.max(app.budget, other.budget);
     const reachesRoom = cheapestSharedTotal !== null && combined >= cheapestSharedTotal;
     if (!within40 && !reachesRoom) continue;
+    // Has-room + needs-room: the seeker's budget must cover (nearly)
+    // the share price the room holder is asking — budget field means
+    // "share price" for has_room and "my budget" for needs_room.
+    const pairKind: RoommateSuggestion["pairKind"] =
+      app.situation && other.situation
+        ? app.situation !== other.situation
+          ? "has+needs"
+          : "same"
+        : "unknown";
+    if (pairKind === "has+needs") {
+      const holder = app.situation === "has_room" ? app : other;
+      const seeker = holder === app ? other : app;
+      if (seeker.budget < 0.9 * holder.budget) continue;
+    }
     const matchedOn: string[] = [];
     for (const [key, label] of fields) {
       if (app[key] === other[key] || app[key] === "flexible" || other[key] === "flexible") {
@@ -118,18 +155,29 @@ export function suggestedMatches(
       score: matchedOn.length,
       matchedOn,
       combinedBudget: combined,
+      pairKind,
+      pairRank: pairKind === "has+needs" ? 0 : pairKind === "unknown" ? 1 : 2,
       budgetGap: Math.abs(app.budget - other.budget),
     });
   }
   return out
-    .sort((a, b) => b.score - a.score || a.budgetGap - b.budgetGap)
+    .sort((a, b) => a.pairRank - b.pairRank || b.score - a.score || a.budgetGap - b.budgetGap)
     .slice(0, 3)
-    .map((s) => ({ app: s.app, score: s.score, matchedOn: s.matchedOn, combinedBudget: s.combinedBudget }));
+    .map((s) => ({
+      app: s.app,
+      score: s.score,
+      matchedOn: s.matchedOn,
+      combinedBudget: s.combinedBudget,
+      pairKind: s.pairKind,
+    }));
 }
 
 // One-tap WhatsApp intro Rhema can send a student (no WhatsApp
 // Business API yet, so he taps send). Clean English, company tone.
 export function roommateWhatsappMessage(app: RoommateApplication): string {
   const first = app.name.trim().split(/\s+/)[0];
+  if (app.situation === "has_room") {
+    return `Hello ${first}, this is FUT Homes. You asked us to find a roommate for your room${app.lodge_name ? ` at ${app.lodge_name}` : ""}. We are looking through the students who applied and will introduce you on WhatsApp once we find someone who fits. Please tell us if the room gets taken.`;
+  }
   return `Hello ${first}, this is FUT Homes. You asked us to find you a roommate. We are looking through the students who applied and will introduce you on WhatsApp once we find someone who fits your budget and area. Please tell us if anything changes.`;
 }

@@ -17,13 +17,13 @@ export const metadata: Metadata = {
 const STEPS = [
   {
     bg: "bg-sticker-yellow",
-    title: "Tell us your budget and style",
-    text: "Fill the form below once: what you can pay for your share, your preferred area, and how you live — sleep, study, cleanliness.",
+    title: "Tell us: have a room, or need one?",
+    text: "Fill the form below once. Already have a room? Tell us the lodge and share price. Need a room? Tell us your budget and preferred area. Then how you live — sleep, study, cleanliness.",
   },
   {
     bg: "bg-sticker-pink",
     title: "We match you by hand",
-    text: "Real people at FUT Homes read every application. No fake algorithm. We look for the same area, budgets that add up to a real room, and habits that fit.",
+    text: "Real people at FUT Homes read every application. No fake algorithm. We pair students who have a room with students who need one first, then check area, budget and habits.",
   },
   {
     bg: "bg-sticker-mint",

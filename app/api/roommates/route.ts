@@ -6,6 +6,7 @@ import {
   GENDERS,
   LEVELS,
   ROOM_TYPE_PREFS,
+  SITUATIONS,
   SLEEP_OPTIONS,
   SOCIAL_OPTIONS,
   STUDY_OPTIONS,
@@ -65,6 +66,9 @@ export async function POST(req: Request) {
   const cleanliness = str(body.cleanliness);
   const social = str(body.social);
   const notes = str(body.notes);
+  const situation = str(body.situation);
+  const lodgeName = str(body.lodge_name);
+  const videoPath = str(body.video_path);
   const consent = body.consent === true;
 
   const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
@@ -73,9 +77,30 @@ export async function POST(req: Request) {
   if (email && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 160)) {
     return bad("That email does not look right. Fix it, or leave it blank.");
   }
+  if (!isOneOf(SITUATIONS, situation)) {
+    return bad("Tell us first: do you have a room, or do you need a room and a roommate?");
+  }
+  if (situation === "has_room" && lodgeName.length < 2) {
+    return bad("Enter the name of your lodge, so we can tell a matched student where the room is.");
+  }
+  if (situation === "has_room" && location === "anywhere") {
+    return bad("Pick the area your room is in.");
+  }
+  if (situation === "has_room" && roomTypePref === "any") {
+    return bad("Pick the type of room you have.");
+  }
+  if (videoPath && !/^listings\/[\w-]+\.(mp4|webm|mov)$/.test(videoPath)) {
+    return bad("That video did not upload properly. Remove it and try again, or submit without a video.");
+  }
   if (!isOneOf(GENDERS, gender)) return bad("Tell us if you are male or female — matching is same-gender.");
   if (level && !(LEVELS as readonly string[]).includes(level)) return bad("Pick your level, or leave it blank.");
-  if (!budget || budget <= 0) return bad("Enter your budget per year — what you can pay for your share.");
+  if (!budget || budget <= 0) {
+    return bad(
+      situation === "has_room"
+        ? "Enter the share price per year — what your roommate will pay."
+        : "Enter your budget per year — what you can pay for your share.",
+    );
+  }
   if (budget > 5_000_000) return bad("That budget looks too high for one share. Check it and try again.");
   if (location !== "anywhere" && !isLocation(location)) return bad("Pick your preferred area, or Anywhere.");
   if (!isOneOf(ROOM_TYPE_PREFS, roomTypePref)) return bad("Pick the kind of room you want to share.");
@@ -88,6 +113,9 @@ export async function POST(req: Request) {
   }
 
   const row = {
+    situation,
+    lodge_name: situation === "has_room" ? lodgeName.slice(0, 120) : null,
+    video_path: situation === "has_room" && videoPath ? videoPath : null,
     name: name.slice(0, 120),
     whatsapp,
     email: email || null,
@@ -111,7 +139,25 @@ export async function POST(req: Request) {
   } catch {
     db = await createClient();
   }
-  const { error } = await db.from("roommate_applications").insert(row);
+  let { error } = await db.from("roommate_applications").insert(row);
+  // Migration 025 not run yet (situation/lodge/video columns missing):
+  // save anyway, with the situation written into the note, so no
+  // application is lost and admin can still see has-room vs needs-room.
+  if (error && (error.code === "42703" || error.code === "PGRST204")) {
+    const legacyRow: Record<string, unknown> = { ...row };
+    delete legacyRow.situation;
+    delete legacyRow.lodge_name;
+    delete legacyRow.video_path;
+    const tag =
+      situation === "has_room"
+        ? `[HAS ROOM${lodgeName ? ` · ${lodgeName.slice(0, 120)}` : ""}${videoPath ? " · video sent" : " · no video yet"}]`
+        : "[NEEDS ROOM]";
+    const retry = await db.from("roommate_applications").insert({
+      ...legacyRow,
+      notes: [tag, row.notes].filter(Boolean).join(" ").slice(0, 1000),
+    });
+    error = retry.error;
+  }
   if (error) {
     console.error("Roommate application insert failed:", error.code, error.message);
     // Table not created yet (migration 023 not run): stay friendly.
@@ -131,7 +177,10 @@ export async function POST(req: Request) {
   }
 
   const locationLabel = location === "anywhere" ? "Anywhere" : LOCATIONS[location].full;
-  const summary = `${GENDERS[gender]}${level ? ` · ${level}` : ""} · ${formatNaira(budget)}/year share · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}`;
+  const summary =
+    situation === "has_room"
+      ? `HAS ROOM · ${lodgeName} · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · share ${formatNaira(budget)}/year · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}${videoPath ? " · video added" : " · no video yet"}`
+      : `NEEDS ROOM · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · ${formatNaira(budget)}/year share · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}`;
   after(async () => {
     const { sendAdminRoommateAlert, sendRoommateConfirmation } = await import("@/lib/email");
     const { upsertContact } = await import("@/lib/contacts");

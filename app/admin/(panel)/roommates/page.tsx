@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import Link from "next/link";
 import { LOCATIONS, isLocation } from "@/lib/locations";
-import { formatNaira, formatWhatsapp, isOneOf } from "@/lib/options";
+import { formatNaira, formatWhatsapp, isOneOf, videoUrl } from "@/lib/options";
 import { whatsappLink } from "@/lib/contact";
 import {
   CLEANLINESS_OPTIONS,
   GENDERS,
   ROOMMATE_STATUS_LABEL,
+  SITUATION_BADGE,
   ROOM_TYPE_PREFS,
   SLEEP_OPTIONS,
   SOCIAL_OPTIONS,
@@ -47,6 +48,27 @@ function locationLabel(app: RoommateApplication): string {
 
 function labelOf(options: Record<string, string>, value: string): string {
   return isOneOf(options, value) ? options[value] : value;
+}
+
+// Has-room vs needs-room at a glance. Legacy applications (before
+// the form asked) honestly show "Not stated — ask".
+function SituationBadge({ app }: { app: RoommateApplication }) {
+  if (!app.situation) {
+    return (
+      <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+        Not stated — ask
+      </span>
+    );
+  }
+  return (
+    <span
+      className={`rounded px-2 py-0.5 text-xs font-bold ${
+        app.situation === "has_room" ? "bg-green-700 text-white" : "bg-violet-700 text-white"
+      }`}
+    >
+      {SITUATION_BADGE[app.situation]}
+    </span>
+  );
 }
 
 export default async function RoommatesAdminPage({
@@ -94,6 +116,7 @@ export default async function RoommatesAdminPage({
         <p className="mt-1 text-sm text-neutral-500">
           Students looking for someone to split a room with. Match by hand, introduce on WhatsApp.
           {counts.new > 0 ? ` ${counts.new} looking.` : ""}
+          {` ${applications.filter((a) => a.status === "new" && a.situation === "has_room").length} have a room · ${applications.filter((a) => a.status === "new" && a.situation === "needs_room").length} need a room · ${applications.filter((a) => a.status === "new" && !a.situation).length} not stated.`}
         </p>
       </div>
 
@@ -141,9 +164,10 @@ export default async function RoommatesAdminPage({
             return (
               <li key={app.id} className="flex flex-col gap-3 rounded-lg border border-neutral-200 p-4 text-sm">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-base font-semibold">
+                  <span className="flex flex-wrap items-center gap-2 text-base font-semibold">
                     {app.name} · {GENDERS[app.gender]}
                     {app.level ? ` · ${app.level}` : ""}
+                    <SituationBadge app={app} />
                   </span>
                   <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[app.status]}`}>
                     {ROOMMATE_STATUS_LABEL[app.status]}
@@ -154,9 +178,22 @@ export default async function RoommatesAdminPage({
                 <p className="text-lg font-semibold">
                   {formatNaira(app.budget)}{" "}
                   <span className="text-sm font-normal text-neutral-500">
-                    /year share · {locationLabel(app)} · {labelOf(ROOM_TYPE_PREFS, app.room_type_pref)}
+                    {app.situation === "has_room" ? "/year share price" : "/year share budget"} ·{" "}
+                    {locationLabel(app)} · {labelOf(ROOM_TYPE_PREFS, app.room_type_pref)}
+                    {app.situation === "has_room" && app.lodge_name ? ` · Lodge: ${app.lodge_name}` : ""}
                   </span>
                 </p>
+                {app.situation === "has_room" && (
+                  <p className="text-neutral-700">
+                    {app.video_path ? (
+                      <a className="font-semibold underline" href={videoUrl(app.video_path)} target="_blank" rel="noopener noreferrer">
+                        Watch room video
+                      </a>
+                    ) : (
+                      <span className="font-semibold text-amber-800">No room video yet — ask on WhatsApp.</span>
+                    )}
+                  </p>
+                )}
 
                 <dl className="grid grid-cols-1 gap-1 text-neutral-700 sm:grid-cols-2">
                   <div>
@@ -213,8 +250,8 @@ export default async function RoommatesAdminPage({
                     <p className="font-semibold">Suggested matches</p>
                     {suggestions.length === 0 ? (
                       <p className="mt-1 text-neutral-600">
-                        No fit yet — needs the same gender, a compatible area, and budgets within
-                        40% of each other
+                        No fit yet — has-room students pair with needs-room students first; needs
+                        the same gender, a compatible area, and budgets within 40% of each other
                         {cheapestSharedTotal
                           ? ` or adding up to ${formatNaira(cheapestSharedTotal)} (cheapest shared room total)`
                           : ""}
@@ -225,7 +262,9 @@ export default async function RoommatesAdminPage({
                         {suggestions.map((s) => (
                           <li key={s.app.id} className="flex flex-wrap items-center justify-between gap-2">
                             <span>
-                              <strong>{s.app.name}</strong>
+                              <strong>{s.app.name}</strong>{" "}
+                              <SituationBadge app={s.app} />{" "}
+                              {s.pairKind === "has+needs" ? "· has+needs pair " : ""}
                               {s.app.level ? ` · ${s.app.level}` : ""} · {formatNaira(s.app.budget)}/yr ·{" "}
                               {locationLabel(s.app)} · together {formatNaira(s.combinedBudget)} ·{" "}
                               {s.score}/4 lifestyle ({s.matchedOn.join(", ") || "none"})
@@ -269,7 +308,8 @@ export default async function RoommatesAdminPage({
                         </option>
                         {openOthers.map((o) => (
                           <option key={o.id} value={o.id}>
-                            {o.name} · {formatNaira(o.budget)} · {locationLabel(o)}
+                            {o.name} · {o.situation ? SITUATION_BADGE[o.situation] : "Not stated"} ·{" "}
+                            {formatNaira(o.budget)} · {locationLabel(o)}
                           </option>
                         ))}
                       </select>
