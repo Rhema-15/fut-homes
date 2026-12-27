@@ -35,8 +35,16 @@ export default function AdminNav({ role = "owner" }: { role?: "owner" | "sub" })
   const moreActive = more.some((m) => isActive(m.href));
 
   const linkCls = (active: boolean) =>
-    `flex min-h-11 flex-1 items-center justify-center rounded-full px-3 text-sm ${
+    `flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-full px-3 text-sm ${
       active ? "bg-neutral-900 font-semibold text-white" : "text-neutral-700 hover:bg-neutral-100"
+    }`;
+  // Mobile bottom bar: exactly five equal columns for the owner
+  // (Home/Listings/Agents/Payments/More), four for sub-admin (no
+  // Payments). Grid + min-w-0 means labels can never push "More"
+  // off-screen — the old flex row clipped it on narrow phones.
+  const mobileLinkCls = (active: boolean) =>
+    `flex min-h-11 min-w-0 items-center justify-center rounded-full px-1 text-[13px] leading-none ${
+      active ? "bg-neutral-900 font-semibold text-white" : "text-neutral-700 active:bg-neutral-100"
     }`;
 
   return (
@@ -73,27 +81,45 @@ export default function AdminNav({ role = "owner" }: { role?: "owner" | "sub" })
         aria-label="Admin"
       >
         {open && (
-          <div className="flex flex-col border-b border-neutral-200 p-2">
+          <div className="grid grid-cols-2 gap-1 border-b border-neutral-200 p-2">
             {more.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className="flex min-h-11 items-center rounded-md px-3 text-sm hover:bg-neutral-100"
+                aria-current={isActive(item.href) ? "page" : undefined}
+                className={`flex min-h-11 min-w-0 items-center rounded-lg px-3 text-sm ${
+                  isActive(item.href)
+                    ? "bg-neutral-900 font-semibold text-white"
+                    : "bg-neutral-50 text-neutral-700 active:bg-neutral-100"
+                }`}
               >
-                {item.label}
+                <span className="truncate">{item.label}</span>
               </Link>
             ))}
           </div>
         )}
-        <div className="flex gap-1 p-2">
+        <div
+          className={`grid gap-1 p-2 ${primary.length + 1 === 5 ? "grid-cols-5" : "grid-cols-4"}`}
+        >
           {primary.map((item) => (
-            <Link key={item.href} href={item.href} className={linkCls(isActive(item.href))}>
-              {item.label}
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setOpen(false)}
+              aria-current={isActive(item.href) ? "page" : undefined}
+              className={mobileLinkCls(isActive(item.href))}
+            >
+              <span className="truncate">{item.label}</span>
             </Link>
           ))}
-          <button type="button" onClick={() => setOpen((v) => !v)} className={linkCls(moreActive)} aria-expanded={open}>
-            More
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className={mobileLinkCls(moreActive || open)}
+            aria-expanded={open}
+          >
+            <span className="truncate">More</span>
           </button>
         </div>
       </nav>
