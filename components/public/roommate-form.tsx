@@ -180,6 +180,9 @@ export default function RoommateForm() {
   const hasRoom = situation === "has_room";
   const today = new Date();
   const todayYmd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const [budget, setBudget] = useState("");
+  const [roomType, setRoomType] = useState("any");
+  const [budgetWarned, setBudgetWarned] = useState(false);
   const [moveIn, setMoveIn] = useState(todayYmd);
   const [stayMonths, setStayMonths] = useState(12);
   const endDate = stayEndDate(moveIn, stayMonths);
@@ -218,12 +221,20 @@ export default function RoommateForm() {
     }
   }
 
+  // Grace warning (2026-12-27): soft validation — a budget far below
+  // market for the length/type gets a gentle check-well prompt with
+  // Edit / Yes-correct, never a hard block.
+  const budgetNum = Number(budget.replace(/[^0-9]/g, ""));
+  const floorPerMonth = roomType === "self_contain" ? 20000 : roomType === "single" ? 15000 : 12000;
+  const budgetTooLow = budgetNum > 0 && budgetNum < floorPerMonth * stayMonths;
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!situation) {
       setError("Tell us first: do you have a room, or do you need a room and a roommate?");
       return;
     }
+    if (budgetTooLow && !budgetWarned) { setBudgetWarned(true); return; }
     const fd = new FormData(e.currentTarget);
     setPending(true);
     setError(null);
@@ -367,6 +378,8 @@ export default function RoommateForm() {
                 required
                 inputMode="numeric"
                 placeholder="e.g. 150000"
+                value={budget}
+                onChange={(e) => { setBudget(e.target.value); setBudgetWarned(false); }}
                 className={input}
               />
             </label>
@@ -421,7 +434,8 @@ export default function RoommateForm() {
             <select
               name="room_type_pref"
               required={hasRoom}
-              defaultValue={hasRoom ? "" : "any"}
+              value={hasRoom && roomType === "any" ? "" : roomType}
+              onChange={(e) => { setRoomType(e.target.value); setBudgetWarned(false); }}
               key={situation}
               className={input}
             >
@@ -548,6 +562,15 @@ export default function RoommateForm() {
         </>
       )}
 
+      {budgetWarned && budgetTooLow && (
+        <div role="alert" className="rounded-md border-2 border-ink bg-sticker-yellow px-3 py-2.5 text-sm font-semibold">
+          <p>Check well — ₦{budgetNum.toLocaleString()} total for {stayLabel(stayMonths)} is far below what rooms like this usually cost. Did you mean a bigger amount?</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" onClick={() => setBudgetWarned(false)} className="rounded-md border-2 border-ink bg-white px-3 py-1.5 font-extrabold">Edit budget</button>
+            <button type="submit" className="rounded-md border-2 border-ink bg-brand-700 px-3 py-1.5 font-extrabold text-white">Yes, that is correct</button>
+          </div>
+        </div>
+      )}
       {error && (
         <p role="alert" className="rounded-md border-2 border-ink bg-white px-3 py-2 text-sm font-semibold">
           {error}

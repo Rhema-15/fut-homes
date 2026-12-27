@@ -136,6 +136,14 @@ input[type="range"].stay-slider::-moz-range-thumb {
   to { opacity: 1; transform: translateY(0); }
 }
 .menu-panel { animation: menu-in 140ms ease-out; }
+
+/* Search panel entrance (2026-12-27, Rhema): centred on desktop, so it
+   simply fades/scales in at centre — no morph/drop from the button. */
+@keyframes search-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+.search-panel { animation: search-in 140ms ease-out; transform-origin: center top; }
 @media (prefers-reduced-motion: reduce) {
-  .menu-panel { animation: none; }
+  .menu-panel, .search-panel { animation: none; }
 }

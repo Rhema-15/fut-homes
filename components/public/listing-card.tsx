@@ -60,10 +60,21 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
     ...listing.amenities.slice(0, 2).map((a) => SHORT_AMENITY[a] ?? AMENITIES[a]),
   ].join(" · ");
 
+  const extraAmenities = listing.amenities.slice(0, 4).map((a) => SHORT_AMENITY[a] ?? AMENITIES[a]);
+
   return (
     <Link
       href={`/rooms/${listing.id}`}
-      className={"sticker flex h-full flex-col overflow-hidden rounded-[18px] bg-white text-ink " + (taken ? "opacity-75" : "")}
+      className={
+        "group sticker relative flex h-full flex-col overflow-hidden rounded-[18px] bg-white text-ink " +
+        // Desktop hover (2026-12-27, Rhema): card grows a bit and lifts,
+        // extra info slides up. Hover-capable devices only, so touch
+        // never sees it; reduced-motion users get no movement.
+        "motion-safe:transition-[transform,box-shadow] motion-safe:duration-200 " +
+        "[@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:shadow-[8px_8px_0_#160b33] " +
+        "motion-safe:[@media(hover:hover)]:hover:scale-[1.03] " +
+        (taken ? "opacity-75" : "")
+      }
     >
       <span className="relative block aspect-[4/3] flex-none overflow-hidden border-b-2 border-ink bg-brand-50">
         {cover && (
@@ -122,6 +133,29 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
           <span className="block truncate text-xs leading-4 font-bold text-muted">
             {!taken && total !== null ? `Total to move in ${formatNaira(total)}` : "Inspection ₦3,000"}
           </span>
+        </span>
+      </span>
+
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 hidden translate-y-2 flex-col gap-1.5 border-t-2 border-ink bg-white/95 px-3.5 py-2.5 opacity-0 transition-[opacity,transform] duration-200 [@media(hover:hover)]:flex [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100 motion-reduce:transition-none"
+      >
+        {extraAmenities.length > 0 && (
+          <span className="flex flex-wrap gap-1">
+            {extraAmenities.map((a) => (
+              <span key={a} className="rounded-full border-2 border-ink bg-brand-50 px-2 py-px text-[11px] leading-4 font-bold">
+                {a}
+              </span>
+            ))}
+          </span>
+        )}
+        <span className="flex items-center justify-between text-xs leading-4 font-extrabold">
+          <span>
+            {formatNaira(listing.price)}
+            {rentUnit(listing.rent_months)}
+            {!taken && total !== null ? ` · Total ${formatNaira(total)}` : " · Inspection ₦3,000"}
+          </span>
+          <span className="text-brand-700">Tap to view →</span>
         </span>
       </span>
     </Link>
