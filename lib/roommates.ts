@@ -238,14 +238,38 @@ export function formatStayDate(ymd: string | null | undefined): string | null {
   return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}`;
 }
 
-// "Move in 4 Jan 2027 · 12 months · ends 4 Jan 2028" or null.
-export function staySummary(app: Pick<RoommateApplication, "move_in_date" | "stay_months">): string | null {
+// Flexible move-in (2026-12-28): resumption dates are often unknown,
+// so never show a false exact day. SpareRoom ads say "flexible move
+// in date" / "available from end of January" — we say the month and
+// that the exact date is to confirm. Stored as a private admin-note
+// token (no migration needed); Munachi's placeholder note also counts.
+const FLEX_TOKEN = /\[MOVEIN:flexible\]/;
+export function isFlexibleMoveIn(app: Pick<RoommateApplication, "admin_note">): boolean {
+  return FLEX_TOKEN.test(app.admin_note ?? "") || /resumption placeholder/i.test(app.admin_note ?? "");
+}
+export function withFlexibleToken(note: string | null, flexible: boolean): string {
+  const clean = (note ?? "").replace(FLEX_TOKEN, "").replace(/\s+/g, " ").trim();
+  return (flexible ? `[MOVEIN:flexible]${clean ? " " + clean : ""}` : clean).slice(0, 1000);
+}
+export function flexibleMoveInLabel(moveIn: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(moveIn ?? "");
+  if (!m) return "Move in on resumption — exact date to confirm";
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  return `Move in ${months[Number(m[2]) - 1]} ${m[1]}, on resumption — exact date to confirm`;
+}
+// "Move in 4 Jan 2027 · 12 months · ends 4 Jan 2028", or flexible:
+// "Move in January 2027, on resumption — exact date to confirm · 12 months"
+export function staySummary(app: Pick<RoommateApplication, "move_in_date" | "stay_months" | "admin_note">): string | null {
   const parts: string[] = [];
-  if (app.move_in_date) parts.push(`Move in ${formatStayDate(app.move_in_date)}`);
+  const flexible = isFlexibleMoveIn(app);
+  if (flexible) parts.push(flexibleMoveInLabel(app.move_in_date));
+  else if (app.move_in_date) parts.push(`Move in ${formatStayDate(app.move_in_date)}`);
   const label = stayLabel(app.stay_months);
   if (label) parts.push(label);
-  const end = stayEndDate(app.move_in_date, app.stay_months);
-  if (end) parts.push(`ends ${formatStayDate(end)}`);
+  if (!flexible) {
+    const end = stayEndDate(app.move_in_date, app.stay_months);
+    if (end) parts.push(`ends ${formatStayDate(end)}`);
+  }
   return parts.length ? parts.join(" · ") : null;
 }
 
@@ -284,7 +308,7 @@ export function withCardToken(note: string | null, status: "approved" | "hidden"
   return `[CARD:${status}:${expiresAt}]${clean ? " " + clean : ""}`.slice(0, 1000);
 }
 export function stripCardToken(note: string | null): string {
-  return (note ?? "").replace(CARD_TOKEN, "").trim();
+  return (note ?? "").replace(CARD_TOKEN, "").replace(FLEX_TOKEN, "").trim();
 }
 export function publicCardBlocker(app: RoommateApplication): string | null {
   if (app.situation !== "has_room") return "Only a has-room student gets a public card.";

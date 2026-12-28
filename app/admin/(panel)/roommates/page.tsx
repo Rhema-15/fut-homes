@@ -19,7 +19,7 @@ import {
   makeListingBlocker,
   roommateWhatsappMessage,
   stayLabel,
-  staySummary,
+  staySummary, isFlexibleMoveIn,
   suggestedMatches,
   isPublicCardLive,
   publicCardBlocker,
@@ -434,6 +434,10 @@ export default async function RoommatesAdminPage({
                       <option key={m} value={m}>{stayLabel(m)}</option>
                     ))}
                   </select>
+                  <label className="flex items-center gap-1.5">
+                    <input type="checkbox" name="move_in_flexible" defaultChecked={isFlexibleMoveIn(app)} className="h-5 w-5 accent-green-700" />
+                    Exact date unknown — on resumption
+                  </label>
                   <label className="flex items-center gap-1.5">
                     <input
                       type="checkbox"

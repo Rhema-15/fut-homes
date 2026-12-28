@@ -78,6 +78,7 @@ export async function POST(req: Request) {
   const moveInDate = str(body.move_in_date);
   const stayMonths = Number(str(body.stay_months));
   const listingPermission = body.listing_permission === true;
+  const moveInFlexible = body.move_in_flexible === true;
 
   const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
   if (name.length < 2) return bad("Enter your name.");
@@ -146,6 +147,7 @@ export async function POST(req: Request) {
     cleanliness,
     social,
     notes: notes ? notes.slice(0, 1000) : null,
+    admin_note: moveInFlexible ? "[MOVEIN:flexible]" : null,
   };
 
   // Server insert (secret client) so we get the new id back; falls
@@ -199,8 +201,8 @@ export async function POST(req: Request) {
   const locationLabel = location === "anywhere" ? "Anywhere" : LOCATIONS[location].full;
   const summary =
     situation === "has_room"
-      ? `HAS ROOM · ${lodgeName} · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · owner ${formatNaira(budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup = ${formatNaira(budget + ROOMMATE_MARKUP)} listed total · move in ${formatStayDate(moveInDate)} · ${stayLabel(stayMonths)} · ends ${formatStayDate(stayEndDate(moveInDate, stayMonths))} · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}${listingPermission ? " · listing permission yes" : ""}${videoPath ? " · video added" : " · no video yet"}`
-      : `NEEDS ROOM · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · ${formatNaira(budget)} total share · move in ${formatStayDate(moveInDate)} · ${stayLabel(stayMonths)} · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}`;
+      ? `HAS ROOM · ${lodgeName} · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · owner ${formatNaira(budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup = ${formatNaira(budget + ROOMMATE_MARKUP)} listed total · ${moveInFlexible ? "move in on resumption, exact date to confirm" : `move in ${formatStayDate(moveInDate)}`} · ${stayLabel(stayMonths)}${moveInFlexible ? "" : ` · ends ${formatStayDate(stayEndDate(moveInDate, stayMonths))}`} · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}${listingPermission ? " · listing permission yes" : ""}${videoPath ? " · video added" : " · no video yet"}`
+      : `NEEDS ROOM · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · ${formatNaira(budget)} total share · ${moveInFlexible ? "move in on resumption, exact date to confirm" : `move in ${formatStayDate(moveInDate)}`} · ${stayLabel(stayMonths)} · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}`;
   after(async () => {
     const { sendAdminRoommateAlert, sendRoommateConfirmation } = await import("@/lib/email");
     const { upsertContact } = await import("@/lib/contacts");

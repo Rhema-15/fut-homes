@@ -185,6 +185,7 @@ export default function RoommateForm() {
   const [budgetWarned, setBudgetWarned] = useState(false);
   const [moveIn, setMoveIn] = useState(todayYmd);
   const [stayMonths, setStayMonths] = useState(12);
+  const [moveInFlexible, setMoveInFlexible] = useState(false);
   const endDate = stayEndDate(moveIn, stayMonths);
 
   async function handleVideo(event: React.ChangeEvent<HTMLInputElement>) {
@@ -247,6 +248,7 @@ export default function RoommateForm() {
           lodge_name: hasRoom ? fd.get("lodge_name") : "",
           video_path: hasRoom ? videoPath : "",
           move_in_date: moveIn,
+          move_in_flexible: moveInFlexible,
           stay_months: String(stayMonths),
           listing_permission: hasRoom && fd.get("listing_permission") === "on",
           name: fd.get("name"),
@@ -458,6 +460,10 @@ export default function RoommateForm() {
             <div className={label}>
               {hasRoom ? "Roommate can move in from" : "Earliest you can move in"}
               <DatePicker name="move_in_date" label="Move-in" value={moveIn} onChange={setMoveIn} min={todayYmd} />
+              <label className="flex items-start gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={moveInFlexible} onChange={(e) => setMoveInFlexible(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-green-700" />
+                Exact date not known yet — move in on resumption that month
+              </label>
             </div>
           </div>
           <StayLengthSlider
@@ -467,7 +473,7 @@ export default function RoommateForm() {
             onChange={setStayMonths}
           />
           <p className="rounded-md bg-brand-50 px-3 py-2 text-sm font-semibold" aria-live="polite">
-            {hasRoom ? "Share period" : "Stay period"}: {formatDate(moveIn)} to {endDate ? formatDate(endDate) : "—"} ({stayLabel(stayMonths)}).
+            {moveInFlexible ? <>Move in on resumption that month — exact date to confirm ({stayLabel(stayMonths)}).</> : <>{hasRoom ? "Share period" : "Stay period"}: {formatDate(moveIn)} to {endDate ? formatDate(endDate) : "—"} ({stayLabel(stayMonths)}).</>}
             The price above is the total for this whole period.
           </p>
 

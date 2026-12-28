@@ -88,6 +88,15 @@ export async function saveRoommateSituation(id: string, formData: FormData) {
   const stayRaw = String(formData.get("stay_months") ?? "").trim();
   const stayMonths = stayRaw ? Number(stayRaw) : null;
   const permission = formData.get("listing_permission") === "on";
+  const flexible = formData.get("move_in_flexible") === "on";
+  const { withFlexibleToken, withCardToken, publicCardState } = await import("@/lib/roommates");
+  const existing = await loadApp(id);
+  let adminNote = withFlexibleToken(existing?.admin_note ?? null, flexible);
+  const cardState = existing ? publicCardState(existing) : null;
+  if (existing && !existing.public_card_status && cardState && cardState.status !== "pending" && cardState.expiresAt) {
+    adminNote = withCardToken(adminNote, cardState.status, cardState.expiresAt);
+    adminNote = withFlexibleToken(adminNote, flexible);
+  }
   const supabase = await createClient();
   const { error } = await supabase
     .from("roommate_applications")
@@ -97,6 +106,7 @@ export async function saveRoommateSituation(id: string, formData: FormData) {
       move_in_date: /^\d{4}-\d{2}-\d{2}$/.test(moveIn) ? moveIn : null,
       stay_months: stayMonths && stayMonths >= 1 && stayMonths <= 12 ? stayMonths : null,
       listing_permission: situation === "has_room" ? permission : false,
+      admin_note: adminNote || null,
     })
     .eq("id", id);
   if (error) {
@@ -110,7 +120,7 @@ export async function saveRoommateSituation(id: string, formData: FormData) {
 }
 
 export async function saveRoommateNote(id: string, formData: FormData) {
-  const { publicCardState, withCardToken } = await import("@/lib/roommates");
+  const { publicCardState, withCardToken, withFlexibleToken, isFlexibleMoveIn } = await import("@/lib/roommates");
   const app = await loadApp(id);
   let note = String(formData.get("admin_note") ?? "").trim().slice(0, 1000);
   // Keep the pre-migration-027 card token if one is carrying approval.
@@ -118,6 +128,7 @@ export async function saveRoommateNote(id: string, formData: FormData) {
   if (app && !app.public_card_status && state && state.status !== "pending" && state.expiresAt) {
     note = withCardToken(note, state.status, state.expiresAt);
   }
+  if (app) note = withFlexibleToken(note, isFlexibleMoveIn(app));
   const supabase = await createClient();
   const { error } = await supabase
     .from("roommate_applications")
