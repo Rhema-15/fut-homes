@@ -100,7 +100,7 @@ export async function receiptPdf(p: Payment): Promise<Uint8Array> {
   text(`Listing #${p.room_snapshot.code}`, col2, y, 11);
   y -= 16;
   text(phoneDisplay(p.student_phone), M, y, 11);
-  if (p.room_snapshot.agent_name) text(fit(`Agent: ${p.room_snapshot.agent_name}`, 11, reg, W - M - col2), col2, y, 11);
+  text("Provider: FUT Homes", col2, y, 11);
   y -= 40;
 
   // Items

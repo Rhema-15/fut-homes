@@ -93,7 +93,7 @@ export default async function ReceiptPage({ params }: PageProps<"/receipt/[ref]"
             <p className="text-[11px] font-extrabold tracking-wide text-muted uppercase">For</p>
             <p className="font-extrabold">{roomLine(payment)}</p>
             <p>Listing #{payment.room_snapshot.code}</p>
-            {payment.room_snapshot.agent_name && <p>Agent: {payment.room_snapshot.agent_name}</p>}
+            <p>Provider: FUT Homes</p>
           </div>
         </div>
 

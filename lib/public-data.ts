@@ -16,16 +16,15 @@ function publicClient() {
   });
 }
 
+// Only the badge checks are public. Agent name/WhatsApp/photo are never
+// fetched for student pages — students deal with FUT Homes only, and
+// naming the agent invites bypassing FUT Homes (and losing the markup).
 export type PublicAgent = {
   id: string;
-  name: string;
-  whatsapp: string;
-  photo_path: string | null;
   is_trusted: boolean;
   long_time_poster: boolean;
   still_posting: boolean;
   students_confirmed: boolean;
-  created_at: string;
 };
 
 export type PublicListing = {
@@ -59,7 +58,7 @@ export type PublicListing = {
 const LISTING_COLS =
   "id, title, room_type, campus, area, distance_km, price, fees_note, description, status, video_path, video_seconds, created_at, ";
 const AGENT_AND_PHOTOS =
-  "agents!inner(id, name, whatsapp, photo_path, is_trusted, long_time_poster, still_posting, students_confirmed, created_at), listing_photos(path, position)";
+  "agents!inner(id, is_trusted, long_time_poster, still_posting, students_confirmed), listing_photos(path, position)";
 // Newest columns first. If a SQL file hasn't been run yet, Postgres says
 // "column missing" (42703) and we retry with the older column set, so the
 // site keeps working (without that feature) until the SQL is run.
