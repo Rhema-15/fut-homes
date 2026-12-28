@@ -59,14 +59,22 @@ export default async function RoomsPage({ searchParams }: PageProps<"/rooms">) {
         </>
       )}
 
-      <section className="flex flex-col gap-4 px-[18px] pt-7 pb-8 min-[700px]:max-w-xl">
-        <RoomAlertForm
-          defaultLocation={filters.location}
-          defaultType={filters.type}
-          defaultMax={filters.max}
-        />
-        <CantFind filters={filters} />
-        <SafetyWarning />
+      {/* Desktop: alert bar spans the content grid, request + safety
+          sit side by side. Mobile: stacked, unchanged. */}
+      <section className="grid grid-cols-1 gap-4 px-[18px] pt-7 pb-8 min-[900px]:grid-cols-2">
+        <div className="min-[900px]:col-span-2">
+          <RoomAlertForm
+            defaultLocation={filters.location}
+            defaultType={filters.type}
+            defaultMax={filters.max}
+          />
+        </div>
+        <div className="h-full [&>*]:h-full">
+          <CantFind filters={filters} />
+        </div>
+        <div className="h-full [&>*]:h-full">
+          <SafetyWarning />
+        </div>
       </section>
     </div>
   );
@@ -155,14 +163,14 @@ function CantFind({ filters }: { filters: Filters }) {
   return (
     <div className="sticker flex flex-col gap-1.5 rounded-[22px] bg-sticker-mint p-[18px]">
       <h2 className="text-[20px] leading-6 font-extrabold tracking-[-0.02em]">Can&apos;t find your room?</h2>
-      <p className="text-sm leading-5 font-medium">
+      <p className="pb-2 text-sm leading-5 font-medium">
         Tell us the area, room type and budget. We&apos;ll ask our agents and message you when one comes up.
       </p>
       <a
         href={whatsappLink(FUT_HOMES_WHATSAPP, message)}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-2 flex h-12 items-center justify-center gap-2 rounded-md border-2 border-ink bg-whatsapp font-extrabold text-white"
+        className="mt-auto flex h-12 items-center justify-center gap-2 rounded-md border-2 border-ink bg-whatsapp font-extrabold text-white"
       >
         <Icon name="message-circle" size={18} />
         Tell us on WhatsApp
@@ -174,14 +182,14 @@ function CantFind({ filters }: { filters: Filters }) {
 function EmptyState({ filters }: { filters: Filters }) {
   const nextBudget = filters.max ? BUDGETS.find((b) => b > filters.max!) : undefined;
   return (
-    <section className="flex flex-col items-center gap-4 px-6 py-12 text-center">
+    <section className="flex flex-col items-center gap-4 px-6 py-12 text-center min-[900px]:py-16">
       <span className="flex h-22 w-22 items-center justify-center rounded-full border-2 border-ink bg-sticker-yellow text-ink">
         <Icon name="search-x" size={40} strokeWidth={1.8} />
       </span>
-      <h2 className="text-[24px] leading-7 font-extrabold tracking-[-0.03em]">
+      <h2 className="text-[24px] leading-7 font-extrabold tracking-[-0.03em] min-[900px]:text-[28px] min-[900px]:leading-8">
         {filters.fresh ? "No new rooms today yet." : "No rooms match that yet."}
       </h2>
-      <p className="max-w-[300px] text-muted">
+      <p className="max-w-[300px] text-muted min-[900px]:max-w-md">
         {filters.fresh
           ? "Rooms uploaded in the last 24 hours show here. Check the latest rooms instead."
           : filters.q

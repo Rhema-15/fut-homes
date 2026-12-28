@@ -60,7 +60,7 @@ export function SiteFooter() {
 
 export function SafetyWarning() {
   return (
-    <div role="note" className="flex gap-3 rounded-[18px] border-2 border-ink bg-sticker-yellow px-4 py-3.5">
+    <div role="note" className="flex items-center gap-3 rounded-[18px] border-2 border-ink bg-sticker-yellow px-4 py-3.5">
       <svg
         width="22"
         height="22"
