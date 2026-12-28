@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import AdminNav from "@/components/admin/admin-nav";
+import { NoAnalyticsFlag } from "@/components/admin/no-analytics-flag";
 import { currentAdmin } from "@/lib/admin-role";
 import { logout } from "../actions";
 
@@ -31,6 +32,7 @@ export default async function AdminPanelLayout({ children }: LayoutProps<"/admin
 
   return (
     <div className="flex flex-1 flex-col">
+      <NoAnalyticsFlag />
       <header className="border-b border-neutral-200">
         <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
           <Link href="/admin" className="font-semibold">

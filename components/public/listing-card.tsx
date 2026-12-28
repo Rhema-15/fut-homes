@@ -90,11 +90,24 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
         {badge && (
           <span
             className={
-              "absolute top-2 left-2 max-w-[calc(100%-16px)] truncate rounded-full border-2 border-ink px-2.5 py-0.5 text-[11px] leading-4 font-extrabold sm:text-xs " +
+              // When 🔥 Popular sits top-right, the main badge truncates
+              // earlier so the two pills never collide on narrow cards.
+              "absolute top-2 left-2 truncate rounded-full border-2 border-ink px-2.5 py-0.5 text-[11px] leading-4 font-extrabold sm:text-xs " +
+              (listing.popular && !taken ? "max-w-[52%] " : "max-w-[calc(100%-16px)] ") +
               badge.cls
             }
           >
             {badge.text}
+          </span>
+        )}
+        {listing.popular && !taken && (
+          // 🔥 Popular (2026-12-28): second pill, top-right, so it never
+          // hides the main badge (Taken > Only X months > Confirmed >
+          // Verified, top-left) and clears photo count (bottom-right)
+          // and video duration (bottom-left). Honest views only —
+          // lib/popular.ts. Never on a taken room.
+          <span className="absolute top-2 right-2 rounded-full border-2 border-ink bg-sticker-yellow px-2.5 py-0.5 text-[11px] leading-4 font-extrabold sm:text-xs">
+            🔥 Popular
           </span>
         )}
         {listing.photos.length > 1 && (

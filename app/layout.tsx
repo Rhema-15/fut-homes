@@ -1,4 +1,4 @@
-import { Analytics } from "@vercel/analytics/next";
+import { VercelAnalytics } from "@/components/public/vercel-analytics";
 import { TrackPageView } from "@/components/public/track";
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
@@ -53,7 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
         {children}
-        <Analytics />
+        <VercelAnalytics />
         <TrackPageView />
       </body>
     </html>

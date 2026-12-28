@@ -2,8 +2,11 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { analyticsExcluded, applyNoAnalyticsParam } from "@/lib/no-analytics";
 
 function send(event: string, listingId?: string) {
+  // Rhema's own browsers are never counted (see lib/no-analytics.ts).
+  if (analyticsExcluded()) return;
   try {
     const payload = JSON.stringify({
       event,
@@ -30,6 +33,8 @@ function send(event: string, listingId?: string) {
 export function TrackPageView() {
   const pathname = usePathname();
   useEffect(() => {
+    // ?noanalytics=1|0 activates/clears owner-exclusion on this browser.
+    if (applyNoAnalyticsParam()) return;
     if (!pathname || pathname.startsWith("/admin")) return;
     send("page_view");
   }, [pathname]);

@@ -6,6 +6,7 @@ import { BUDGETS } from "@/lib/options";
 import { LOCATIONS, canonicalArea, isLocation } from "@/lib/locations";
 import { cleanAmenities, type Amenity } from "@/lib/amenities";
 import { hasStructuredCriteria, parseQuery, type ParsedQuery } from "@/lib/search-query";
+import { popularListingIds } from "@/lib/popular";
 
 // Public pages read with the anon key, no cookies. Row Level Security
 // only lets them see published listings of active agents.
@@ -50,6 +51,9 @@ export type PublicListing = {
   confirmed_at: string | null;
   agent: PublicAgent;
   photos: string[];
+  // 🔥 Popular: top-3 most-viewed available rooms, last 7 days,
+  // minimum 5 real views (lib/popular.ts). Set after shaping.
+  popular: boolean;
 };
 
 const LISTING_COLS =
@@ -97,7 +101,7 @@ function visibleFilter(hasConfirmed: boolean) {
 }
 
 
-type Row = Omit<PublicListing, "agent" | "photos" | "confirmed_at" | "amenities" | "agent_fee" | "caution_fee" | "roommate_gender" | "rent_months" | "location"> & {
+type Row = Omit<PublicListing, "agent" | "photos" | "confirmed_at" | "amenities" | "agent_fee" | "caution_fee" | "roommate_gender" | "rent_months" | "location" | "popular"> & {
   confirmed_at?: string | null;
   amenities?: unknown;
   agent_fee?: number | null;
@@ -129,7 +133,20 @@ function shape(row: Row): PublicListing {
       students_confirmed: agents.students_confirmed ?? agents.is_trusted,
     },
     photos: [...listing_photos].sort((a, b) => a.position - b.position).map((p) => p.path),
+    popular: false,
   };
+}
+
+// Mark the 🔥 Popular rooms (lib/popular.ts). Available rooms only:
+// a taken/hidden room never carries the badge, whatever its views.
+async function markPopular(rooms: PublicListing[]): Promise<PublicListing[]> {
+  if (!rooms.some((r) => r.status === "available")) return rooms;
+  const ids = await popularListingIds();
+  if (!ids.size) return rooms;
+  for (const room of rooms) {
+    room.popular = room.status === "available" && ids.has(room.id);
+  }
+  return rooms;
 }
 
 import { SORTS, type Sort } from "@/lib/sorts";
@@ -268,7 +285,7 @@ export async function searchListings(filters: Filters, limit = 60): Promise<Publ
   let { data, error } = await run(true);
   if (error?.code === "42703" && filters.location) ({ data, error } = await run(false));
   if (error) throw new Error(`Couldn't load rooms: ${error.message}`);
-  return (data ?? []).map(shape);
+  return markPopular((data ?? []).map(shape));
 }
 
 export async function newestListings(limit = 4): Promise<PublicListing[]> {
@@ -283,7 +300,7 @@ export async function newestListings(limit = 4): Promise<PublicListing[]> {
     return query.order("created_at", { ascending: false }).limit(limit) as unknown as Result<Row[]>;
   });
   if (error) throw new Error(`Couldn't load rooms: ${error.message}`);
-  return (data ?? []).map(shape);
+  return markPopular((data ?? []).map(shape));
 }
 
 export async function getListing(id: string): Promise<PublicListing | null> {
