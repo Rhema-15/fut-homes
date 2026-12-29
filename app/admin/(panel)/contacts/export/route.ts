@@ -26,17 +26,21 @@ export async function GET(request: Request) {
   let rows = (data ?? []) as Contact[];
   if (q) {
     rows = rows.filter((c) =>
-      [c.name ?? "", c.email, c.whatsapp ?? ""].some((v) => v.toLowerCase().includes(q)),
+      [c.name ?? "", c.email ?? "", c.whatsapp ?? "", c.looking_for ?? "", c.notes ?? ""].some((v) => v.toLowerCase().includes(q)),
     );
   }
   const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
   const csv = [
-    "name,email,whatsapp,tags,source,unsubscribed,created_at",
+    "name,email,whatsapp,status,looking_for,follow_up_on,notes,tags,source,unsubscribed,created_at",
     ...rows.map((c) =>
       [
         cell(c.name ?? ""),
-        cell(c.email),
+        cell(c.email ?? ""),
         cell(c.whatsapp ?? ""),
+        cell(c.status ?? ""),
+        cell(c.looking_for ?? ""),
+        cell(c.follow_up_on ?? ""),
+        cell(c.notes ?? ""),
         cell(c.tags.join(";")),
         cell(c.source ?? ""),
         c.unsubscribed_at ? "yes" : "no",

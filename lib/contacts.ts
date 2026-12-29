@@ -9,16 +9,32 @@ import { secretClient } from "@/lib/supabase/admin";
 // and every promo email must carry the unsubscribe link below —
 // otherwise Gmail marks us spam and even receipts stop landing.
 
+export type ContactStatus = "unreplied" | "follow_up" | "looking" | "done";
+
+export const CONTACT_STATUSES: { value: ContactStatus; label: string }[] = [
+  { value: "unreplied", label: "Unreplied" },
+  { value: "follow_up", label: "Follow-up" },
+  { value: "looking", label: "Looking" },
+  { value: "done", label: "Done" },
+];
+
 export type Contact = {
   id: string;
   name: string | null;
-  email: string;
+  email: string | null;
   whatsapp: string | null;
   tags: string[];
   source: string | null;
   unsubscribed_at: string | null;
   created_at: string;
   updated_at: string;
+  // Contact Book fields (migration 029); optional so the page still
+  // renders before that migration is run.
+  status?: ContactStatus | null;
+  looking_for?: string | null;
+  follow_up_on?: string | null;
+  notes?: string | null;
+  last_contacted_at?: string | null;
 };
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;

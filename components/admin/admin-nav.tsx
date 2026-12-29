@@ -16,7 +16,7 @@ const MORE = [
   { href: "/admin/analytics", label: "Analytics", ownerOnly: true },
   { href: "/admin/it-applications", label: "IT applications" },
   { href: "/admin/roommates", label: "Roommates" },
-  { href: "/admin/contacts", label: "Contacts" },
+  { href: "/admin/contacts", label: "Contact Book" },
   { href: "/admin/alerts", label: "Room alerts" },
   { href: "/admin/import", label: "Import from chat" },
   { href: "/admin/availability", label: "Availability check" },
