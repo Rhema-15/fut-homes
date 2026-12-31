@@ -2,11 +2,17 @@ import Link from "next/link";
 import SiteMenu from "@/components/public/site-menu";
 import SearchOverlay from "@/components/public/search-overlay";
 import { availableCount } from "@/lib/public-data";
+import { newYearActive } from "@/lib/new-year";
 import { Suspense } from "react";
 
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-20 border-b-2 border-ink bg-bg">
+      {newYearActive() && (
+        <div className="border-b-2 border-ink bg-sticker-yellow px-[18px] py-1.5 text-center text-[13px] leading-[18px] font-extrabold text-ink">
+          🎉 New Year discount on all rooms — reduced prices till 7 January
+        </div>
+      )}
       <div className="mx-auto flex max-w-5xl min-[1100px]:max-w-6xl items-center justify-between px-[18px] py-2.5">
         <Link href="/" className="flex min-h-11 items-center text-[26px] leading-7 font-extrabold tracking-[-0.04em] text-ink">
           fut homes

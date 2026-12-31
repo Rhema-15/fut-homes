@@ -6,6 +6,14 @@ import SearchForm from "@/components/public/search-form";
 import { SafetyWarning } from "@/components/public/site-chrome";
 import { formatNaira, formatNairaShort, photoUrl } from "@/lib/options";
 import { type AreaSummary, availableCount, listAreas, newestListings, uploadedWithin } from "@/lib/public-data";
+import { newYearActive } from "@/lib/new-year";
+
+const CONFETTI = [
+  "left-[4%] top-3 bg-sticker-yellow", "left-[16%] top-10 bg-sticker-pink",
+  "left-[38%] top-2 bg-sticker-mint", "left-[58%] top-8 bg-sticker-yellow",
+  "left-[76%] top-3 bg-sticker-pink", "left-[90%] top-12 bg-sticker-mint",
+  "left-[8%] top-24 bg-sticker-mint", "left-[86%] top-28 bg-sticker-yellow",
+];
 
 export const instant = false;
 
@@ -57,8 +65,25 @@ export default async function HomePage() {
   return (
     <div className="mx-auto w-full max-w-5xl min-[1100px]:max-w-6xl">
       <div className="min-[820px]:grid min-[820px]:grid-cols-[1fr_420px] min-[820px]:items-center min-[820px]:gap-14 min-[820px]:px-[18px] min-[820px]:pt-14 min-[820px]:pb-4">
-        <section className="px-[18px] pt-5 min-[820px]:px-0 min-[820px]:pt-6">
-          <h1 className="text-[34px] leading-[36px] font-extrabold tracking-[-0.035em] min-[820px]:text-[56px] min-[820px]:leading-[56px]">
+        <section className="relative px-[18px] pt-5 min-[820px]:px-0 min-[820px]:pt-6">
+          {newYearActive() && (
+            <>
+              <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                {CONFETTI.map((c) => (
+                  <span key={c} className={"absolute h-2 w-2 rounded-full border border-ink " + c} />
+                ))}
+              </span>
+              <span className="relative mb-3 flex items-center gap-2.5">
+                <span className="-rotate-2 rounded-[12px] border-2 border-ink bg-sticker-yellow px-3 py-1 text-[15px] leading-5 font-extrabold shadow-sticker">
+                  Happy New Year! 🎉
+                </span>
+                <span className="flex h-11 w-11 rotate-6 items-center justify-center rounded-full border-2 border-ink bg-sticker-pink text-[13px] font-extrabold shadow-sticker">
+                  2027
+                </span>
+              </span>
+            </>
+          )}
+          <h1 className="relative text-[34px] leading-[36px] font-extrabold tracking-[-0.035em] min-[820px]:text-[56px] min-[820px]:leading-[56px]">
             Verified rooms. Real prices. No agent wahala.
           </h1>
           <p className="mt-2 text-base leading-[22px] font-medium text-muted min-[820px]:text-lg">

@@ -14,6 +14,7 @@ import {
   rentUnit,
 } from "@/lib/options";
 import { AMENITIES } from "@/lib/amenities";
+import { newYearActive, wasPrice } from "@/lib/new-year";
 
 const SHORT_AMENITY: Record<string, string> = {
   running_water: "Water",
@@ -43,6 +44,8 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
   const level = badgeLevel(listing.agent);
   const shared = listing.room_type === "shared";
   const total = moveInTotal(listing);
+  const newYear = !taken && newYearActive();
+  const was = newYear ? wasPrice(listing.price, listing.fees_note) : null;
 
   // One badge only, strongest signal wins.
   const badge = taken
@@ -126,9 +129,16 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
       </span>
 
       <span className="flex min-w-0 flex-1 flex-col px-3 pt-2.5 pb-3 sm:px-3.5">
-        <span className={"flex items-center gap-1.5 text-xs leading-4 font-extrabold " + (taken ? "text-error" : "text-success")}>
-          <span className={"h-2 w-2 flex-none rounded-full " + (taken ? "bg-error" : "bg-success")} aria-hidden="true" />
-          {taken ? "Taken" : "Available"}
+        <span className="flex items-center justify-between gap-2">
+          <span className={"flex items-center gap-1.5 text-xs leading-4 font-extrabold " + (taken ? "text-error" : "text-success")}>
+            <span className={"h-2 w-2 flex-none rounded-full " + (taken ? "bg-error" : "bg-success")} aria-hidden="true" />
+            {taken ? "Taken" : "Available"}
+          </span>
+          {newYear && (
+            <span className="flex-none rounded-full border-2 border-ink bg-sticker-pink px-2 py-px text-[10px] leading-4 font-extrabold tracking-wide">
+              NEW YEAR
+            </span>
+          )}
         </span>
         <span className="truncate pt-1 text-[15px] leading-5 font-extrabold tracking-[-0.02em] sm:text-[17px] sm:leading-[22px]">
           {ROOM_TYPES[listing.room_type]}
@@ -137,6 +147,11 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
         <span className="truncate text-xs leading-4 font-medium text-muted">{meta}</span>
         <span className="mt-auto pt-2.5">
           <span className={"block truncate text-lg leading-6 font-extrabold tracking-[-0.02em] sm:text-[22px] sm:leading-7 " + (taken ? "line-through" : "")}>
+            {was && (
+              <span className="mr-1.5 align-middle text-[13px] font-extrabold text-pink-700 line-through decoration-2 sm:text-sm">
+                {formatNaira(was)}
+              </span>
+            )}
             {formatNaira(listing.price)}
             <span className="text-xs font-bold text-muted">
               {rentUnit(listing.rent_months)}
@@ -144,7 +159,11 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
             </span>
           </span>
           <span className="block truncate text-xs leading-4 font-bold text-muted">
-            {!taken && total !== null ? `Total to move in ${formatNaira(total)}` : "Inspection ₦3,000"}
+            {!taken && total !== null
+              ? `Total to move in ${formatNaira(total)}`
+              : newYear
+                ? "Discount till 7 Jan · Inspection ₦3,000"
+                : "Inspection ₦3,000"}
           </span>
         </span>
       </span>

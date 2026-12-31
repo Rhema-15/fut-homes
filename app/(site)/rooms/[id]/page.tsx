@@ -29,6 +29,7 @@ import { shareData, shortLink } from "@/lib/share";
 import { badgeLevel } from "@/lib/agent-checks";
 import { FUT_HOMES_WHATSAPP, whatsappLink } from "@/lib/contact";
 import { paymentsEnabled } from "@/lib/payments";
+import { newYearActive, wasPrice } from "@/lib/new-year";
 import { inspectionFee, spacesLeft } from "@/lib/public-data";
 
 export const instant = false;
@@ -149,6 +150,8 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
   const inspection = canPay ? await inspectionFee(listing.id) : null;
   const spaces = listing.room_type === "shared" && !taken ? await spacesLeft(listing.id) : null;
   const moveInTotal = listing.price + (listing.agent_fee ?? 0) + (listing.caution_fee ?? 0);
+  const newYear = !taken && newYearActive();
+  const was = newYear ? wasPrice(listing.price, listing.fees_note) : null;
   const moreHref = more?.area && !more.label.includes(" near ")
     ? `/rooms?where=${encodeURIComponent("area:" + more.area)}`
     : `/rooms?where=${listing.campus}`;
@@ -199,6 +202,11 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
             {formatNaira(listing.price)}
             <span className="text-sm font-bold">{rentUnit(listing.rent_months, true)}</span>
           </span>
+          {was && (
+            <span className="text-lg font-extrabold text-pink-700 line-through decoration-2">
+              {formatNaira(was)}
+            </span>
+          )}
           {listing.room_type === "shared" && (
             <span className="text-sm font-bold text-muted">
               Price is your share
@@ -211,6 +219,15 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
           )}
         </p>
       </section>
+
+      {newYear && (
+        <section className="px-[18px] pt-4 min-[768px]:px-0">
+          <p className="rounded-md border-2 border-ink bg-sticker-yellow p-3 font-bold text-ink">
+            🎉 New Year price till 7 January{was ? ` — was ${formatNaira(was)}` : ""}. Normal price returns 8 January.
+            Inspection is still ₦3,000.
+          </p>
+        </section>
+      )}
 
       {isPartial(listing.rent_months) && (
         <section className="px-[18px] pt-4 min-[768px]:px-0">
