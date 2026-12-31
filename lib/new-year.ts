@@ -1,15 +1,10 @@
 // New Year theme + discount presentation (Rhema, 2026-12-31).
-// Active 31 Dec 2026 – 7 Jan 2027 (Africa/Lagos), then switches itself
-// off on 8 January together with the scheduled price revert, so the
-// theme can never outlive the discount if a revert run is missed.
-export function newYearActive(now = new Date()): boolean {
-  const day = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Lagos",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-  return day >= "2026-12-31" && day <= "2027-01-07";
+// Active 31 Dec 2026 – 7 Jan 2027. Constant true: reading the current
+// date in the site header breaks static prerendering (Next 16), so the
+// 8 January revert run MUST flip this to false / remove the theme
+// together with restoring prices.
+export function newYearActive(): boolean {
+  return true;
 }
 
 // Was-price only when the listing's public fees note records it
