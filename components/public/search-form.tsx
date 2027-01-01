@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LOCATIONS, isLocation } from "@/lib/locations";
+import { LOCATIONS, isLocation, isLocationName } from "@/lib/locations";
 import { BUDGETS, ROOM_TYPES, formatNaira } from "@/lib/options";
 import type { AreaSummary, Filters } from "@/lib/public-data";
 import Form from "next/form";
@@ -24,8 +24,16 @@ export default function SearchForm({
   const [max, setMax] = useState(filters?.max ? String(filters.max) : "");
 
   const loc = isLocation(location) ? LOCATIONS[location] : null;
-  const ownName = (a: string) => !!loc && [loc.label, loc.full].some((n) => n.toLowerCase() === a.toLowerCase());
-  const subAreas = areas.filter((a) => (location ? a.location === location : true) && !ownName(a.area));
+  // Sub-areas with rooms now, plus the known sub-areas of this location
+  // even when none is available today (KFF Road), minus the main
+  // location's own name (Gidan Kwano is GK, not an area inside GK).
+  const withRooms = areas.filter(
+    (a) => (location ? a.location === location || (loc?.areas as readonly string[] | undefined)?.includes(a.area) : true) && !(isLocation(location) && isLocationName(location, a.area)),
+  );
+  const knownOnly = loc
+    ? loc.areas.filter((a) => !withRooms.some((x) => x.area.toLowerCase() === a.toLowerCase())).map((a) => ({ area: a, count: 0 }))
+    : [];
+  const subAreas = [...withRooms, ...knownOnly];
   const showArea = location ? subAreas.length > 0 : area !== "";
 
   return (
@@ -55,7 +63,7 @@ export default function SearchForm({
           options={[
             { value: "", label: loc ? `All of ${loc.label}` : "Any area" },
             ...(area && !subAreas.some((a) => a.area.toLowerCase() === area.toLowerCase()) ? [{ value: area, label: area }] : []),
-            ...subAreas.map((a) => ({ value: a.area, label: a.area, hint: `${a.count} room${a.count === 1 ? "" : "s"}` })),
+            ...subAreas.map((a) => ({ value: a.area, label: a.area, hint: a.count > 0 ? `${a.count} room${a.count === 1 ? "" : "s"}` : undefined })),
           ]}
         />
       )}
