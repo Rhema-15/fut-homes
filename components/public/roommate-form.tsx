@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { LOCATIONS } from "@/lib/locations";
 import DatePicker, { formatDate } from "@/components/public/date-picker";
-import EmailConsentCheckbox from "@/components/public/email-consent-checkbox";
 import { MAX_VIDEO_BYTES, compressVideo } from "@/lib/compress-video";
 import { createClient } from "@/lib/supabase/client";
 // Same signed-upload route the IT rooms form uses (server picks the
@@ -262,7 +261,6 @@ export default function RoommateForm() {
           name: fd.get("name"),
           whatsapp: fd.get("whatsapp"),
           email: fd.get("email"),
-          promo_consent: fd.get("promo_consent") === "yes",
           gender: fd.get("gender"),
           level: fd.get("level"),
           budget: hasRoom ? String(shareNum) : fd.get("budget"),
@@ -439,7 +437,6 @@ export default function RoommateForm() {
               </label>
             )}
           </div>
-          <EmailConsentCheckbox />
           <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-3">
             <label className={label}>
               Gender

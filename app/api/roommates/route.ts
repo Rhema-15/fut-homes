@@ -87,7 +87,6 @@ export async function POST(req: Request) {
   const lodgeName = str(body.lodge_name);
   const videoPath = str(body.video_path);
   const consent = body.consent === true;
-  const promoConsent = body.promo_consent === true;
   const moveInDate = str(body.move_in_date);
   const stayMonths = Number(str(body.stay_months));
   const listingPermission = body.listing_permission === true;
@@ -226,7 +225,7 @@ export async function POST(req: Request) {
       sendAdminRoommateAlert({ name, whatsapp, email: email || null, summary, notes: row.notes }),
       email ? sendRoommateConfirmation({ to: email, name, summary }) : Promise.resolve(false),
       // Contacts are keyed by email, so this only lands when one was given.
-      upsertContact({ name, email: email || null, whatsapp, tag: "roommate-seeker", source: "roommate-form", promoConsent }),
+      upsertContact({ name, email: email || null, whatsapp, tag: "roommate-seeker", source: "roommate-form" }),
     ]);
   });
 
