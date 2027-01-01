@@ -22,9 +22,17 @@ export async function startPayment(listingId: string, kind: PaymentKind, _prev: 
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
   const email = String(formData.get("email") ?? "").trim().toLowerCase().slice(0, 120);
   const phoneDigits = String(formData.get("phone") ?? "").replace(/\D/g, "");
+  const availabilityConfirmation = String(formData.get("availability_confirmation") ?? "");
   if (name.length < 2) return { error: "Enter your full name." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a working email. Your receipt goes there." };
   if (phoneDigits.length < 10 || phoneDigits.length > 13) return { error: "Enter your WhatsApp number, like 0803 123 4567." };
+  if (
+    kind === "move_in" &&
+    availabilityConfirmation !== "confirmed_by_fut_homes" &&
+    availabilityConfirmation !== "not_confirmed"
+  ) {
+    return { error: "Please confirm whether FUT Homes has confirmed this room is still available before paying." };
+  }
 
   // Price comes from the database, never from the form. payableRoom also
   // refuses if someone else's pending payment is holding the room.
@@ -42,7 +50,13 @@ export async function startPayment(listingId: string, kind: PaymentKind, _prev: 
       kind,
       amount: payable.total,
       items: payable.items,
-      room_snapshot: payable.snapshot,
+      room_snapshot:
+        kind === "move_in"
+          ? {
+              ...payable.snapshot,
+              availability_confirmation: availabilityConfirmation as "confirmed_by_fut_homes" | "not_confirmed",
+            }
+          : payable.snapshot,
       student_name: name,
       student_email: email,
       student_phone: phoneDigits,

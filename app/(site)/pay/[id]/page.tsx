@@ -51,7 +51,13 @@ export default async function PayPage({ params, searchParams }: PageProps<"/pay/
               <span>{formatNaira(payable.total)}</span>
             </p>
           </div>
-          <PayForm listingId={id} kind={kind} totalText={formatNaira(payable.total)} />
+          <PayForm
+            listingId={id}
+            kind={kind}
+            totalText={formatNaira(payable.total)}
+            listingCode={payable.snapshot.code}
+            roomLabel={`${payable.snapshot.type_label}${payable.snapshot.place ? ` in ${payable.snapshot.place}` : ""}`}
+          />
         </>
       )}
     </div>

@@ -9,18 +9,27 @@ export const metadata: Metadata = {
 
 const SECTIONS: { title: string; body: React.ReactNode }[] = [
   {
-    title: "1. Full refund — when the fault is ours",
+    title: "1. If the room is no longer available",
     body: (
       <>
         <p>
-          You will receive a <strong>full refund of everything you paid</strong>, including all fees, if:
+          Our website can receive payment at any time, but a room can be taken before we update the listing. Before paying for a room, message
+          FUT Homes on WhatsApp and wait for us to confirm that exact room is still available.
         </p>
         <ul>
-          <li>The room you paid for is no longer available (for example, it was taken by another tenant before your payment was confirmed).</li>
-          <li>The room is materially different from how it was listed on our website.</li>
-          <li>You were charged twice for the same payment, or paid for a room that could not be provided.</li>
+          <li>
+            <strong>If FUT Homes confirmed the room for you</strong> and it later becomes unavailable, you will receive a{" "}
+            <strong>full refund of everything you paid</strong>, including all fees.
+          </li>
+          <li>
+            <strong>If you pay without our confirmation</strong> and the room is no longer available, you will be refunded the amount you paid
+            minus a <strong>₦3,000 processing and administration fee</strong>.
+          </li>
         </ul>
-        <p>In these cases, FUT Homes bears all costs. You lose nothing.</p>
+        <p>
+          You will also receive a full refund if the room is materially different from how it was listed on our website, you were charged twice
+          for the same payment, or you paid for a room that could not be provided because of a fault by FUT Homes or our agent.
+        </p>
       </>
     ),
   },
@@ -128,7 +137,7 @@ export default function RefundsPage() {
     <div className="mx-auto flex w-full max-w-2xl min-[1100px]:max-w-4xl flex-col gap-8 px-4 pt-8 pb-12 min-[820px]:pt-14">
       <section className="flex flex-col gap-3">
         <h1 className="text-[28px] leading-[34px] font-extrabold tracking-[-0.01em]">Refund policy</h1>
-        <p className="text-sm text-muted">Last updated: 23 December 2026</p>
+        <p className="text-sm text-muted">Last updated: 1 January 2027</p>
         <p className="text-slate">
           At FUT Homes, every payment made through our website is protected. This policy explains when you can get a
           refund, how much you will receive, and how to request one.

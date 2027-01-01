@@ -120,6 +120,20 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
               · {p.student_email}
             </p>
             <p className="text-neutral-500">{p.status === "paid" ? `Paid ${paidDate(p.paid_at)}` : `Started ${paidDate(p.created_at)}`}</p>
+            {p.kind === "move_in" && p.room_snapshot.availability_confirmation && (
+              <p
+                className={
+                  p.room_snapshot.availability_confirmation === "confirmed_by_fut_homes"
+                    ? "font-semibold text-green-800"
+                    : "font-semibold text-amber-800"
+                }
+              >
+                Availability:{" "}
+                {p.room_snapshot.availability_confirmation === "confirmed_by_fut_homes"
+                  ? "student said FUT Homes confirmed it"
+                  : "student paid without confirmation (₦3,000 deduction if unavailable)"}
+              </p>
+            )}
             {p.admin_note && <p className="rounded bg-red-100 px-2 py-1 font-semibold text-red-800">⚠️ {p.admin_note}</p>}
             {p.status === "paid" && (
               <div className="flex flex-wrap items-center gap-3 pt-1">

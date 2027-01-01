@@ -44,6 +44,10 @@ export type RoomSnapshot = {
   place: string | null;
   rent_period: string;
   agent_name: string | null;
+  // The student's answer in the before-payment availability popup.
+  // Internal only: it decides whether an unavailable-room refund is full
+  // (FUT Homes had confirmed it) or minus ₦3,000 (paid unconfirmed).
+  availability_confirmation?: "confirmed_by_fut_homes" | "not_confirmed";
   transfer?: TransferInstructions;
 };
 
