@@ -68,6 +68,7 @@ export async function POST(req: Request) {
   const totalRentDigits = str(body.total_rent).replace(/\D/g, "");
   const totalRent = totalRentDigits ? Number(totalRentDigits) : 0;
   const occupants = Number(str(body.occupants));
+  const alreadyOccupants = Number(str(body.already_occupants));
   // Has-room price is derived server-side: incoming share =
   // total rent / occupants. Never trust a client-sent share.
   const budget =
@@ -118,6 +119,12 @@ export async function POST(req: Request) {
   if (situation === "has_room" && (!totalRent || totalRent <= 0 || !(OCCUPANT_OPTIONS as readonly number[]).includes(occupants))) {
     return bad("Enter the total rent for the whole room and how many people will share it.");
   }
+  if (
+    situation === "has_room" &&
+    (!Number.isInteger(alreadyOccupants) || alreadyOccupants < 1 || alreadyOccupants >= occupants)
+  ) {
+    return bad("Tell us how many people are already in the room, including you — it must leave at least one spot open.");
+  }
   if (!budget || budget <= 0) {
     return bad("Enter the maximum you can pay for your own share, total for the period.");
   }
@@ -153,6 +160,7 @@ export async function POST(req: Request) {
     budget,
     total_rent: situation === "has_room" ? totalRent : null,
     occupants: situation === "has_room" ? occupants : null,
+    already_occupants: situation === "has_room" ? alreadyOccupants : null,
     location,
     room_type_pref: roomTypePref,
     sleep,
@@ -185,6 +193,7 @@ export async function POST(req: Request) {
     delete legacyRow.listing_permission;
     delete legacyRow.total_rent;
     delete legacyRow.occupants;
+    delete legacyRow.already_occupants;
     const tag =
       situation === "has_room"
         ? `[HAS ROOM${lodgeName ? ` · ${lodgeName.slice(0, 120)}` : ""} · move in ${moveInDate} · ${stayMonths} months${listingPermission ? " · listing permission yes" : ""}${videoPath ? " · video sent" : " · no video yet"}]`
@@ -216,7 +225,7 @@ export async function POST(req: Request) {
   const locationLabel = location === "anywhere" ? "Anywhere" : LOCATIONS[location].full;
   const summary =
     situation === "has_room"
-      ? `HAS ROOM · ${lodgeName} · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · total rent ${formatNaira(totalRent)} shared by ${occupants} · incoming share ${formatNaira(budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup = ${formatNaira(budget + ROOMMATE_MARKUP)} listed · ${moveInFlexible ? "move in on resumption, exact date to confirm" : `move in ${formatStayDate(moveInDate)}`} · ${stayLabel(stayMonths)}${moveInFlexible ? "" : ` · ends ${formatStayDate(stayEndDate(moveInDate, stayMonths))}`} · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}${listingPermission ? " · listing permission yes" : ""}${videoPath ? " · video added" : " · no video yet"}`
+      ? `HAS ROOM · ${lodgeName} · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · total rent ${formatNaira(totalRent)} shared by ${occupants} · ${alreadyOccupants} already in the room · ${occupants - alreadyOccupants} spot${occupants - alreadyOccupants > 1 ? "s" : ""} left · incoming share ${formatNaira(budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup = ${formatNaira(budget + ROOMMATE_MARKUP)} listed · ${moveInFlexible ? "move in on resumption, exact date to confirm" : `move in ${formatStayDate(moveInDate)}`} · ${stayLabel(stayMonths)}${moveInFlexible ? "" : ` · ends ${formatStayDate(stayEndDate(moveInDate, stayMonths))}`} · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}${listingPermission ? " · listing permission yes" : ""}${videoPath ? " · video added" : " · no video yet"}`
       : `NEEDS ROOM · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · ${formatNaira(budget)} total share · ${moveInFlexible ? "move in on resumption, exact date to confirm" : `move in ${formatStayDate(moveInDate)}`} · ${stayLabel(stayMonths)} · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}`;
   after(async () => {
     const { sendAdminRoommateAlert, sendRoommateConfirmation } = await import("@/lib/email");

@@ -59,6 +59,11 @@ export type RoommateApplication = {
   // flags those for confirmation instead of guessing.
   total_rent?: number | null;
   occupants?: number | null;
+  // Migration 032 (Giftobosss feedback, 2027-01-01): a room of 3 may
+  // already hold the applicant + one person, with 1 spot left.
+  // already_occupants counts everyone already in the room INCLUDING
+  // the applicant; spots left = occupants - already_occupants.
+  already_occupants?: number | null;
   listing_permission?: boolean | null;
   listing_id?: string | null;
   // Migration 027 public card. Before it runs, approval state is kept
@@ -88,6 +93,26 @@ export function incomingShare(totalRent: number, occupants: number): number {
 }
 
 export const OCCUPANT_OPTIONS = [2, 3, 4] as const;
+
+// Spots still open for incoming roommates, or null when the counts
+// are unknown/invalid (legacy rows — never guess).
+export function spotsLeft(
+  occupants: number | null | undefined,
+  alreadyOccupants: number | null | undefined,
+): number | null {
+  if (!occupants || !alreadyOccupants) return null;
+  if (alreadyOccupants < 1 || alreadyOccupants >= occupants) return null;
+  return occupants - alreadyOccupants;
+}
+
+// "3 total · 2 already in the room · 1 spot left"
+export function occupancyLabel(
+  app: Pick<RoommateApplication, "occupants" | "already_occupants">,
+): string | null {
+  const spots = spotsLeft(app.occupants, app.already_occupants);
+  if (!app.occupants || !app.already_occupants || spots === null) return null;
+  return `${app.occupants} total · ${app.already_occupants} already in the room · ${spots} spot${spots > 1 ? "s" : ""} left`;
+}
 
 export const GENDERS = { male: "Male", female: "Female" } as const;
 

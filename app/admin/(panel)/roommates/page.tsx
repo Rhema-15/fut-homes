@@ -16,6 +16,7 @@ import {
   STAY_MONTH_OPTIONS,
   ROOMMATE_MARKUP,
   listedSharePrice,
+  occupancyLabel,
   makeListingBlocker,
   roommateWhatsappMessage,
   stayLabel,
@@ -220,7 +221,7 @@ export default async function RoommatesAdminPage({
                   <span className="text-sm font-normal text-neutral-500">
                     {app.situation === "has_room"
                       ? app.total_rent && app.occupants
-                        ? `incoming pays listed · total rent ${formatNaira(app.total_rent)} shared by ${app.occupants} · incoming share ${formatNaira(app.budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup`
+                        ? `incoming pays listed · total rent ${formatNaira(app.total_rent)} shared by ${app.occupants}${occupancyLabel(app) ? ` · ${occupancyLabel(app)}` : " · already-in-room count not stated — ask"} · incoming share ${formatNaira(app.budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup`
                         : `listed · owner amount ${formatNaira(app.budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup · ⚠ confirm: was ${formatNaira(app.budget)} total rent or incoming share?`
                       : "max share budget"}{" "}
                     {app.stay_months

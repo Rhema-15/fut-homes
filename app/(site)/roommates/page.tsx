@@ -8,7 +8,7 @@ import { isLocation, LOCATIONS } from "@/lib/locations";
 import { formatNaira } from "@/lib/options";
 import {
   CLEANLINESS_OPTIONS, GENDERS, ROOM_TYPE_PREFS, SLEEP_OPTIONS, SOCIAL_OPTIONS,
-  STUDY_OPTIONS, isPublicCardLive, listedSharePrice, staySummary,
+  STUDY_OPTIONS, isPublicCardLive, listedSharePrice, spotsLeft, staySummary,
   type RoommateApplication,
 } from "@/lib/roommates";
 import { SafetyWarning } from "@/components/public/site-chrome";
@@ -154,6 +154,11 @@ export default async function RoommatesPage() {
                   <div className="flex flex-col gap-1">
                     <h3 className="text-lg leading-6 font-extrabold">{GENDERS[card.gender]}{card.level ? ` · ${card.level}` : ""} · {area}</h3>
                     <p className="text-sm font-medium text-slate">{ROOM_TYPE_PREFS[card.room_type_pref as keyof typeof ROOM_TYPE_PREFS] ?? card.room_type_pref}</p>
+                    {spotsLeft(card.occupants, card.already_occupants) !== null && (
+                      <p className="text-sm font-bold">
+                        {card.already_occupants} already in the room · {spotsLeft(card.occupants, card.already_occupants)} spot{spotsLeft(card.occupants, card.already_occupants)! > 1 ? "s" : ""} left
+                      </p>
+                    )}
                     {stay && <p className="text-sm font-bold">{stay}</p>}
                   </div>
                   <ul className="flex flex-wrap gap-1.5" aria-label="Lifestyle">

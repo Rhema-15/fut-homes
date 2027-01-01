@@ -186,6 +186,10 @@ export default function RoommateForm() {
   const [budget, setBudget] = useState("");
   const [totalRent, setTotalRent] = useState("");
   const [occupants, setOccupants] = useState(2);
+  // Already in the room INCLUDING me (Giftobosss: room of 3, he
+  // already has one person with him = 2 already, 1 spot left).
+  const [alreadyOccupants, setAlreadyOccupants] = useState(1);
+  const spotsLeftCount = occupants - alreadyOccupants;
   const [roomType, setRoomType] = useState("any");
   const [budgetWarned, setBudgetWarned] = useState(false);
   const [moveIn, setMoveIn] = useState(todayYmd);
@@ -266,6 +270,7 @@ export default function RoommateForm() {
           budget: hasRoom ? String(shareNum) : fd.get("budget"),
           total_rent: hasRoom ? String(totalRentNum) : "",
           occupants: hasRoom ? String(occupants) : "",
+          already_occupants: hasRoom ? String(alreadyOccupants) : "",
           location: fd.get("location"),
           room_type_pref: fd.get("room_type_pref"),
           sleep: fd.get("sleep"),
@@ -403,7 +408,11 @@ export default function RoommateForm() {
                         key={n}
                         type="button"
                         aria-pressed={occupants === n}
-                        onClick={() => setOccupants(n)}
+                        onClick={() => {
+                          setOccupants(n);
+                          // Keep at least one spot open.
+                          setAlreadyOccupants((a) => Math.min(a, n - 1));
+                        }}
                         className={`h-11 rounded-full border-2 border-ink px-4 text-sm font-extrabold ${
                           occupants === n ? "bg-sticker-yellow" : "bg-white"
                         }`}
@@ -413,13 +422,35 @@ export default function RoommateForm() {
                     ))}
                   </div>
                   <span className="text-sm font-normal">
-                    {occupants} total — me + {occupants - 1} incoming roommate{occupants - 1 > 1 ? "s" : ""}
+                    {occupants} total occupants when the room is full
+                  </span>
+                </div>
+                <div className={label}>
+                  <span>Already in the room (including me)</span>
+                  <input type="hidden" name="already_occupants" value={alreadyOccupants} />
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Already in the room (including me)">
+                    {Array.from({ length: occupants - 1 }, (_, i) => i + 1).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={alreadyOccupants === n}
+                        onClick={() => setAlreadyOccupants(n)}
+                        className={`h-11 rounded-full border-2 border-ink px-4 text-sm font-extrabold ${
+                          alreadyOccupants === n ? "bg-sticker-yellow" : "bg-white"
+                        }`}
+                      >
+                        {n} already{n === 1 ? " — just me" : ` — me + ${n - 1}`}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-sm font-normal" aria-live="polite">
+                    {alreadyOccupants} already in the room · <strong>{spotsLeftCount} spot{spotsLeftCount > 1 ? "s" : ""} left</strong> for incoming roommate{spotsLeftCount > 1 ? "s" : ""}
                   </span>
                 </div>
                 <p className="text-sm font-semibold" aria-live="polite">
                   {totalRentNum > 0
                     ? <>Each incoming roommate pays: ₦{shareNum.toLocaleString()} share + ₦{ROOMMATE_MARKUP.toLocaleString()} FUT Homes fee = <strong>₦{(shareNum + ROOMMATE_MARKUP).toLocaleString()}</strong> total. You receive ₦{shareNum.toLocaleString()} from each incoming roommate.</>
-                    : "Enter the total rent, pick the total occupants (plus me), and we will show what each incoming roommate pays."}
+                    : "Enter the total rent, pick the total occupants (plus me) and how many are already in the room, and we will show the spots left and what each incoming roommate pays."}
                 </p>
               </div>
             ) : (
