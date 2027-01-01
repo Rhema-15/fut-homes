@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { LOCATIONS } from "@/lib/locations";
 import DatePicker, { formatDate } from "@/components/public/date-picker";
+import EmailConsentCheckbox from "@/components/public/email-consent-checkbox";
 import { MAX_VIDEO_BYTES, compressVideo } from "@/lib/compress-video";
 import { createClient } from "@/lib/supabase/client";
 // Same signed-upload route the IT rooms form uses (server picks the
@@ -14,6 +15,9 @@ import {
   LEVELS,
   ROOM_TYPE_PREFS,
   SITUATIONS,
+  OCCUPANT_OPTIONS,
+  ROOMMATE_MARKUP,
+  incomingShare,
   stayEndDate,
   stayLabel,
   SLEEP_OPTIONS,
@@ -181,6 +185,8 @@ export default function RoommateForm() {
   const today = new Date();
   const todayYmd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const [budget, setBudget] = useState("");
+  const [totalRent, setTotalRent] = useState("");
+  const [occupants, setOccupants] = useState(2);
   const [roomType, setRoomType] = useState("any");
   const [budgetWarned, setBudgetWarned] = useState(false);
   const [moveIn, setMoveIn] = useState(todayYmd);
@@ -225,7 +231,9 @@ export default function RoommateForm() {
   // Grace warning (2026-12-27): soft validation — a budget far below
   // market for the length/type gets a gentle check-well prompt with
   // Edit / Yes-correct, never a hard block.
-  const budgetNum = Number(budget.replace(/[^0-9]/g, ""));
+  const totalRentNum = Number(totalRent.replace(/[^0-9]/g, ""));
+  const shareNum = hasRoom ? incomingShare(totalRentNum, occupants) : 0;
+  const budgetNum = hasRoom ? shareNum : Number(budget.replace(/[^0-9]/g, ""));
   const floorPerMonth = roomType === "self_contain" ? 20000 : roomType === "single" ? 15000 : 12000;
   const budgetTooLow = budgetNum > 0 && budgetNum < floorPerMonth * stayMonths;
 
@@ -254,9 +262,12 @@ export default function RoommateForm() {
           name: fd.get("name"),
           whatsapp: fd.get("whatsapp"),
           email: fd.get("email"),
+          promo_consent: fd.get("promo_consent") === "yes",
           gender: fd.get("gender"),
           level: fd.get("level"),
-          budget: fd.get("budget"),
+          budget: hasRoom ? String(shareNum) : fd.get("budget"),
+          total_rent: hasRoom ? String(totalRentNum) : "",
+          occupants: hasRoom ? String(occupants) : "",
           location: fd.get("location"),
           room_type_pref: fd.get("room_type_pref"),
           sleep: fd.get("sleep"),
@@ -371,21 +382,64 @@ export default function RoommateForm() {
                 className={input}
               />
             </label>
-            <label className={label}>
-              {hasRoom
-                ? "Amount you want for your share, total for the period below (FUT Homes adds its ₦10,000 fee on top for the roommate)"
-                : "Your total budget for the period below (your share)"}
-              <input
-                name="budget"
-                required
-                inputMode="numeric"
-                placeholder="e.g. 150000"
-                value={budget}
-                onChange={(e) => { setBudget(e.target.value); setBudgetWarned(false); }}
-                className={input}
-              />
-            </label>
+            {hasRoom ? (
+              <div className="flex flex-col gap-2 rounded-md border-2 border-ink bg-brand-50 p-3">
+                <label className={label}>
+                  Total rent for the whole room (for the period below)
+                  <input
+                    name="total_rent"
+                    required
+                    inputMode="numeric"
+                    placeholder="e.g. 400000"
+                    value={totalRent}
+                    onChange={(e) => { setTotalRent(e.target.value); setBudgetWarned(false); }}
+                    className={input}
+                  />
+                </label>
+                <div className={label}>
+                  <span>Total occupants (plus me)</span>
+                  <input type="hidden" name="occupants" value={occupants} />
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Total occupants (plus me)">
+                    {OCCUPANT_OPTIONS.map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={occupants === n}
+                        onClick={() => setOccupants(n)}
+                        className={`h-11 rounded-full border-2 border-ink px-4 text-sm font-extrabold ${
+                          occupants === n ? "bg-sticker-yellow" : "bg-white"
+                        }`}
+                      >
+                        {n} total
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-sm font-normal">
+                    {occupants} total — me + {occupants - 1} incoming roommate{occupants - 1 > 1 ? "s" : ""}
+                  </span>
+                </div>
+                <p className="text-sm font-semibold" aria-live="polite">
+                  {totalRentNum > 0
+                    ? <>Each incoming roommate pays: ₦{shareNum.toLocaleString()} share + ₦{ROOMMATE_MARKUP.toLocaleString()} FUT Homes fee = <strong>₦{(shareNum + ROOMMATE_MARKUP).toLocaleString()}</strong> total. You receive ₦{shareNum.toLocaleString()} from each incoming roommate.</>
+                    : "Enter the total rent, pick the total occupants (plus me), and we will show what each incoming roommate pays."}
+                </p>
+              </div>
+            ) : (
+              <label className={label}>
+                Maximum you can pay for your own share (total for the period below)
+                <input
+                  name="budget"
+                  required
+                  inputMode="numeric"
+                  placeholder="e.g. 150000"
+                  value={budget}
+                  onChange={(e) => { setBudget(e.target.value); setBudgetWarned(false); }}
+                  className={input}
+                />
+              </label>
+            )}
           </div>
+          <EmailConsentCheckbox />
           <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-3">
             <label className={label}>
               Gender
@@ -474,7 +528,7 @@ export default function RoommateForm() {
           />
           <p className="rounded-md bg-brand-50 px-3 py-2 text-sm font-semibold" aria-live="polite">
             {moveInFlexible ? <>Move in on resumption that month — exact date to confirm ({stayLabel(stayMonths)}).</> : <>{hasRoom ? "Share period" : "Stay period"}: {formatDate(moveIn)} to {endDate ? formatDate(endDate) : "—"} ({stayLabel(stayMonths)}).</>}
-            The price above is the total for this whole period.
+            All amounts above are totals for this whole period, not monthly.
           </p>
 
           {hasRoom && (

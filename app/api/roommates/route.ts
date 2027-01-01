@@ -14,6 +14,8 @@ import {
   formatStayDate,
   stayEndDate,
   ROOMMATE_MARKUP,
+  OCCUPANT_OPTIONS,
+  incomingShare,
   stayLabel,
 } from "@/lib/roommates";
 import { createClient } from "@/lib/supabase/server";
@@ -63,7 +65,17 @@ export async function POST(req: Request) {
   const gender = str(body.gender);
   const level = str(body.level);
   const budgetDigits = str(body.budget).replace(/\D/g, "");
-  const budget = budgetDigits ? Number(budgetDigits) : 0;
+  const totalRentDigits = str(body.total_rent).replace(/\D/g, "");
+  const totalRent = totalRentDigits ? Number(totalRentDigits) : 0;
+  const occupants = Number(str(body.occupants));
+  // Has-room price is derived server-side: incoming share =
+  // total rent / occupants. Never trust a client-sent share.
+  const budget =
+    str(body.situation) === "has_room" && totalRent > 0 && (OCCUPANT_OPTIONS as readonly number[]).includes(occupants)
+      ? incomingShare(totalRent, occupants)
+      : budgetDigits
+        ? Number(budgetDigits)
+        : 0;
   const location = str(body.location);
   const roomTypePref = str(body.room_type_pref) || "any";
   const sleep = str(body.sleep);
@@ -75,6 +87,7 @@ export async function POST(req: Request) {
   const lodgeName = str(body.lodge_name);
   const videoPath = str(body.video_path);
   const consent = body.consent === true;
+  const promoConsent = body.promo_consent === true;
   const moveInDate = str(body.move_in_date);
   const stayMonths = Number(str(body.stay_months));
   const listingPermission = body.listing_permission === true;
@@ -103,12 +116,11 @@ export async function POST(req: Request) {
   }
   if (!isOneOf(GENDERS, gender)) return bad("Tell us if you are male or female — matching is same-gender.");
   if (level && !(LEVELS as readonly string[]).includes(level)) return bad("Pick your level, or leave it blank.");
+  if (situation === "has_room" && (!totalRent || totalRent <= 0 || !(OCCUPANT_OPTIONS as readonly number[]).includes(occupants))) {
+    return bad("Enter the total rent for the whole room and how many people will share it.");
+  }
   if (!budget || budget <= 0) {
-    return bad(
-      situation === "has_room"
-        ? "Enter the amount you want for your share, total for the period."
-        : "Enter your total budget for the period — what you can pay for your share.",
-    );
+    return bad("Enter the maximum you can pay for your own share, total for the period.");
   }
   if (budget > 5_000_000) return bad("That budget looks too high for one share. Check it and try again.");
   if (location !== "anywhere" && !isLocation(location)) return bad("Pick your preferred area, or Anywhere.");
@@ -140,6 +152,8 @@ export async function POST(req: Request) {
     gender,
     level: level || null,
     budget,
+    total_rent: situation === "has_room" ? totalRent : null,
+    occupants: situation === "has_room" ? occupants : null,
     location,
     room_type_pref: roomTypePref,
     sleep,
@@ -170,6 +184,8 @@ export async function POST(req: Request) {
     delete legacyRow.move_in_date;
     delete legacyRow.stay_months;
     delete legacyRow.listing_permission;
+    delete legacyRow.total_rent;
+    delete legacyRow.occupants;
     const tag =
       situation === "has_room"
         ? `[HAS ROOM${lodgeName ? ` · ${lodgeName.slice(0, 120)}` : ""} · move in ${moveInDate} · ${stayMonths} months${listingPermission ? " · listing permission yes" : ""}${videoPath ? " · video sent" : " · no video yet"}]`
@@ -201,7 +217,7 @@ export async function POST(req: Request) {
   const locationLabel = location === "anywhere" ? "Anywhere" : LOCATIONS[location].full;
   const summary =
     situation === "has_room"
-      ? `HAS ROOM · ${lodgeName} · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · owner ${formatNaira(budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup = ${formatNaira(budget + ROOMMATE_MARKUP)} listed total · ${moveInFlexible ? "move in on resumption, exact date to confirm" : `move in ${formatStayDate(moveInDate)}`} · ${stayLabel(stayMonths)}${moveInFlexible ? "" : ` · ends ${formatStayDate(stayEndDate(moveInDate, stayMonths))}`} · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}${listingPermission ? " · listing permission yes" : ""}${videoPath ? " · video added" : " · no video yet"}`
+      ? `HAS ROOM · ${lodgeName} · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · total rent ${formatNaira(totalRent)} shared by ${occupants} · incoming share ${formatNaira(budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup = ${formatNaira(budget + ROOMMATE_MARKUP)} listed · ${moveInFlexible ? "move in on resumption, exact date to confirm" : `move in ${formatStayDate(moveInDate)}`} · ${stayLabel(stayMonths)}${moveInFlexible ? "" : ` · ends ${formatStayDate(stayEndDate(moveInDate, stayMonths))}`} · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}${listingPermission ? " · listing permission yes" : ""}${videoPath ? " · video added" : " · no video yet"}`
       : `NEEDS ROOM · ${GENDERS[gender]}${level ? ` · ${level}` : ""} · ${formatNaira(budget)} total share · ${moveInFlexible ? "move in on resumption, exact date to confirm" : `move in ${formatStayDate(moveInDate)}`} · ${stayLabel(stayMonths)} · ${locationLabel} · ${ROOM_TYPE_PREFS[roomTypePref]}`;
   after(async () => {
     const { sendAdminRoommateAlert, sendRoommateConfirmation } = await import("@/lib/email");
@@ -210,7 +226,7 @@ export async function POST(req: Request) {
       sendAdminRoommateAlert({ name, whatsapp, email: email || null, summary, notes: row.notes }),
       email ? sendRoommateConfirmation({ to: email, name, summary }) : Promise.resolve(false),
       // Contacts are keyed by email, so this only lands when one was given.
-      upsertContact({ name, email: email || null, whatsapp, tag: "roommate-seeker", source: "roommate-form" }),
+      upsertContact({ name, email: email || null, whatsapp, tag: "roommate-seeker", source: "roommate-form", promoConsent }),
     ]);
   });
 

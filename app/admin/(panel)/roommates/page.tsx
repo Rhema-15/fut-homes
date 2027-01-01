@@ -219,8 +219,10 @@ export default async function RoommatesAdminPage({
                   {formatNaira(listedSharePrice(app))}{" "}
                   <span className="text-sm font-normal text-neutral-500">
                     {app.situation === "has_room"
-                      ? `listed total = owner ${formatNaira(app.budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup`
-                      : "share budget"}{" "}
+                      ? app.total_rent && app.occupants
+                        ? `incoming pays listed · total rent ${formatNaira(app.total_rent)} shared by ${app.occupants} · incoming share ${formatNaira(app.budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup`
+                        : `listed · owner amount ${formatNaira(app.budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup · ⚠ confirm: was ${formatNaira(app.budget)} total rent or incoming share?`
+                      : "max share budget"}{" "}
                     {app.stay_months
                       ? `· total for ${stayLabel(app.stay_months)}`
                       : "· /year (length not stated — ask)"}{" "}
@@ -300,8 +302,9 @@ export default async function RoommatesAdminPage({
                     <p className="font-semibold">Suggested matches</p>
                     {suggestions.length === 0 ? (
                       <p className="mt-1 text-neutral-600">
-                        No fit yet — has-room students pair with needs-room students first; needs
-                        the same gender, a compatible area, and budgets within 40% of each other
+                        No fit yet — has-room pairs only with needs-room whose max share covers
+                        the listed incoming share; two needs-room can pair to split a new room.
+                        Same gender and compatible area required
                         {cheapestSharedTotal
                           ? ` or adding up to ${formatNaira(cheapestSharedTotal)} (cheapest shared room total)`
                           : ""}

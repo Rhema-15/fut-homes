@@ -50,6 +50,15 @@ export type RoommateApplication = {
   // needs_room it is the seeker's total budget.
   move_in_date?: string | null; // YYYY-MM-DD
   stay_months?: number | null;
+  // Migration 031 price clarity (has_room): total_rent is the WHOLE
+  // room rent for stay_months, occupants is how many people share
+  // it in total (including the incoming roommate). budget stays
+  // the incoming person's owner share = total_rent / occupants, so
+  // older code/matching keep working. Legacy rows: both null, and
+  // budget may have been entered as total rent by mistake — admin
+  // flags those for confirmation instead of guessing.
+  total_rent?: number | null;
+  occupants?: number | null;
   listing_permission?: boolean | null;
   listing_id?: string | null;
   // Migration 027 public card. Before it runs, approval state is kept
@@ -71,6 +80,14 @@ export const ROOMMATE_MARKUP = 10_000;
 export function listedSharePrice(app: Pick<RoommateApplication, "budget" | "situation">): number {
   return app.situation === "has_room" ? app.budget + ROOMMATE_MARKUP : app.budget;
 }
+
+// Incoming person's share of the total rent, rounded to whole naira.
+export function incomingShare(totalRent: number, occupants: number): number {
+  if (!totalRent || !occupants || occupants < 1) return 0;
+  return Math.round(totalRent / occupants);
+}
+
+export const OCCUPANT_OPTIONS = [2, 3, 4] as const;
 
 export const GENDERS = { male: "Male", female: "Female" } as const;
 
@@ -152,25 +169,30 @@ export function suggestedMatches(
     const locationOk =
       app.location === "anywhere" || other.location === "anywhere" || app.location === other.location;
     if (!locationOk) continue;
+    // Pair kinds: has-room pairs ONLY with needs-room (per-person
+    // share checked below). Two needs-room students can pair to
+    // split a new room. Two has-room students never pair — each
+    // already has a room. Unknown legacy rows are not suggested
+    // until Rhema confirms their situation.
+    if (!app.situation || !other.situation) continue;
+    if (app.situation === "has_room" && other.situation === "has_room") continue;
+    const pairKind: RoommateSuggestion["pairKind"] =
+      app.situation !== other.situation ? "has+needs" : "same";
     const appPrice = listedSharePrice(app);
     const otherPrice = listedSharePrice(other);
     const combined = appPrice + otherPrice;
-    const within40 = Math.min(appPrice, otherPrice) >= 0.6 * Math.max(appPrice, otherPrice);
-    const reachesRoom = cheapestSharedTotal !== null && combined >= cheapestSharedTotal;
-    if (!within40 && !reachesRoom) continue;
-    // Has-room + needs-room: the seeker's budget must cover (nearly)
-    // the LISTED share total (owner amount + ₦10,000 markup) — what
-    // the seeker would actually pay.
-    const pairKind: RoommateSuggestion["pairKind"] =
-      app.situation && other.situation
-        ? app.situation !== other.situation
-          ? "has+needs"
-          : "same"
-        : "unknown";
     if (pairKind === "has+needs") {
+      // Seeker budget (their max share) must cover nearly the
+      // LISTED incoming share (owner share + ₦10,000 markup).
       const holder = app.situation === "has_room" ? app : other;
       const seeker = holder === app ? other : app;
       if (seeker.budget < 0.9 * listedSharePrice(holder)) continue;
+    } else {
+      // Two seekers: combined budgets must reach a real shared
+      // room total, or be close enough to split evenly.
+      const within40 = Math.min(appPrice, otherPrice) >= 0.6 * Math.max(appPrice, otherPrice);
+      const reachesRoom = cheapestSharedTotal !== null && combined >= cheapestSharedTotal;
+      if (!within40 && !reachesRoom) continue;
     }
     const matchedOn: string[] = [];
     for (const [key, label] of fields) {
@@ -184,7 +206,7 @@ export function suggestedMatches(
       matchedOn,
       combinedBudget: combined,
       pairKind,
-      pairRank: pairKind === "has+needs" ? 0 : pairKind === "unknown" ? 1 : 2,
+      pairRank: pairKind === "has+needs" ? 0 : 1,
       budgetGap: Math.abs(appPrice - otherPrice),
     });
   }
