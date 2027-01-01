@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import { CAMPUSES, ROOM_TYPES, type Campus, type RoomType, isOneOf } from "@/lib/options";
 import { BUDGETS } from "@/lib/options";
-import { LOCATIONS, canonicalArea, isLocation, locationForArea } from "@/lib/locations";
+import { LOCATIONS, canonicalArea, isLocation, locationForArea, mainLocationForName } from "@/lib/locations";
 import { cleanAmenities, type Amenity } from "@/lib/amenities";
 import { hasStructuredCriteria, parseQuery, type ParsedQuery } from "@/lib/search-query";
 import { popularListingIds } from "@/lib/popular";
@@ -363,7 +363,7 @@ export async function listAreas(): Promise<AreaSummary[]> {
     // Known sub-areas carry their main location even when the listing's
     // location tag is blank; group by area + location so the same area
     // name under two locations never merges into one summary.
-    const location = r.location ?? locationForArea(areaName);
+    const location = r.location ?? locationForArea(areaName) ?? mainLocationForName(areaName);
     const key = `${location ?? ""}|${areaName.toLowerCase()}`;
     const found = byArea.get(key);
     if (found) {

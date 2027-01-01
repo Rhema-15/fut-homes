@@ -44,6 +44,15 @@ export function locationForArea(area: string | null | undefined): LocationId | n
 
 // Is this area just the main location's own name? "Gidan Kwano" is GK
 // itself, not a sub-area of GK, so it never lists under "Area in GK".
+// The main location an area name belongs to when the area is that
+// location's own name ("Gidan Kwano" -> gk), so summaries merge.
+export function mainLocationForName(area: string | null | undefined): LocationId | null {
+  for (const id of Object.keys(LOCATIONS) as LocationId[]) {
+    if (isLocationName(id, area)) return id;
+  }
+  return null;
+}
+
 export function isLocationName(location: LocationId, area: string | null | undefined): boolean {
   const a = canonicalArea(area)?.toLowerCase();
   if (!a) return false;
