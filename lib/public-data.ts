@@ -41,6 +41,7 @@ export type PublicListing = {
   roommate_gender: string | null;
   rent_months: number | null;
   location: string | null;
+  inspection_fee: number | null;
   amenities: Amenity[];
   description: string | null;
   status: "available" | "taken";
@@ -63,6 +64,7 @@ const AGENT_AND_PHOTOS =
 // "column missing" (42703) and we retry with the older column set, so the
 // site keeps working (without that feature) until the SQL is run.
 const SELECTS: [select: string, hasConfirmed: boolean][] = [
+  [LISTING_COLS + "confirmed_at, amenities, agent_fee, caution_fee, roommate_gender, rent_months, location, inspection_fee, " + AGENT_AND_PHOTOS, true], // SQL 014
   [LISTING_COLS + "confirmed_at, amenities, agent_fee, caution_fee, roommate_gender, rent_months, location, " + AGENT_AND_PHOTOS, true], // SQL 011
   [LISTING_COLS + "confirmed_at, amenities, agent_fee, caution_fee, roommate_gender, rent_months, " + AGENT_AND_PHOTOS, true], // SQL 010
   [LISTING_COLS + "confirmed_at, amenities, agent_fee, caution_fee, roommate_gender, " + AGENT_AND_PHOTOS, true], // SQL 009
@@ -100,7 +102,7 @@ function visibleFilter(hasConfirmed: boolean) {
 }
 
 
-type Row = Omit<PublicListing, "agent" | "photos" | "confirmed_at" | "amenities" | "agent_fee" | "caution_fee" | "roommate_gender" | "rent_months" | "location" | "popular"> & {
+type Row = Omit<PublicListing, "agent" | "photos" | "confirmed_at" | "amenities" | "agent_fee" | "caution_fee" | "roommate_gender" | "rent_months" | "location" | "inspection_fee" | "popular"> & {
   confirmed_at?: string | null;
   amenities?: unknown;
   agent_fee?: number | null;
@@ -108,6 +110,7 @@ type Row = Omit<PublicListing, "agent" | "photos" | "confirmed_at" | "amenities"
   roommate_gender?: string | null;
   rent_months?: number | null;
   location?: string | null;
+  inspection_fee?: number | null;
   agents: Omit<PublicAgent, "long_time_poster" | "still_posting" | "students_confirmed"> &
     Partial<Pick<PublicAgent, "long_time_poster" | "still_posting" | "students_confirmed">>;
   listing_photos: { path: string; position: number }[];
@@ -124,6 +127,7 @@ function shape(row: Row): PublicListing {
     roommate_gender: rest.roommate_gender ?? null,
     rent_months: rest.rent_months ?? null,
     location: rest.location ?? null,
+    inspection_fee: rest.inspection_fee ?? null,
     distance_km: rest.distance_km === null ? null : Number(rest.distance_km),
     agent: {
       ...agents,

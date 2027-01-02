@@ -12,6 +12,7 @@ import {
   photoUrl,
   rentMonths,
   rentUnit,
+  videoUrl,
 } from "@/lib/options";
 import { AMENITIES } from "@/lib/amenities";
 import { newYearActive, wasPrice } from "@/lib/new-year";
@@ -80,7 +81,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
       }
     >
       <span className="relative block aspect-[4/3] flex-none overflow-hidden border-b-2 border-ink bg-brand-50">
-        {cover && (
+        {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={photoUrl(cover)}
@@ -89,7 +90,18 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
             decoding="async"
             className={"absolute inset-0 h-full w-full object-cover " + (taken ? "grayscale" : "")}
           />
-        )}
+        ) : listing.video_path ? (
+          // No photo (roommate spaces often arrive with video only):
+          // the video itself is the cover, first frame showing.
+          <video
+            src={videoUrl(listing.video_path)}
+            muted
+            playsInline
+            preload="metadata"
+            aria-hidden="true"
+            className={"absolute inset-0 h-full w-full object-cover " + (taken ? "grayscale" : "")}
+          />
+        ) : null}
         {badge && (
           <span
             className={
@@ -162,8 +174,8 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
             {!taken && total !== null
               ? `Total to move in ${formatNaira(total)}`
               : newYear
-                ? "Discount till 7 Jan · Inspection ₦3,000"
-                : "Inspection ₦3,000"}
+                ? `Discount till 7 Jan · Inspection ${formatNaira(listing.inspection_fee ?? 3000)}`
+                : `Inspection ${formatNaira(listing.inspection_fee ?? 3000)}`}
           </span>
         </span>
       </span>
@@ -185,7 +197,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
           <span>
             {formatNaira(listing.price)}
             {rentUnit(listing.rent_months)}
-            {!taken && total !== null ? ` · Total ${formatNaira(total)}` : " · Inspection ₦3,000"}
+            {!taken && total !== null ? ` · Total ${formatNaira(total)}` : ` · Inspection ${formatNaira(listing.inspection_fee ?? 3000)}`}
           </span>
           <span className="text-brand-700">Tap to view →</span>
         </span>

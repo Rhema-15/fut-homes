@@ -224,7 +224,7 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
         <section className="px-[18px] pt-4 min-[768px]:px-0">
           <p className="rounded-md border-2 border-ink bg-sticker-yellow p-3 font-bold text-ink">
             🎉 New Year price till 7 January{was ? ` — was ${formatNaira(was)}` : ""}. Normal price returns 8 January.
-            Inspection is still ₦3,000.
+            Inspection is {formatNaira(inspection ?? 3000)}.
           </p>
         </section>
       )}

@@ -5,7 +5,7 @@ import RoommateForm from "@/components/public/roommate-form";
 import RoommateCardInterest from "@/components/public/roommate-card-interest";
 import { FUT_HOMES_WHATSAPP, whatsappLink } from "@/lib/contact";
 import { isLocation, LOCATIONS } from "@/lib/locations";
-import { formatNaira } from "@/lib/options";
+import { formatNaira, videoUrl } from "@/lib/options";
 import {
   CLEANLINESS_OPTIONS, GENDERS, ROOM_TYPE_PREFS, SLEEP_OPTIONS, SOCIAL_OPTIONS,
   STUDY_OPTIONS, isPublicCardLive, listedSharePrice, spotsLeft, staySummary,
@@ -130,8 +130,9 @@ export default async function RoommatesPage() {
               Students with a room, looking for a roommate
             </h2>
             <p className="max-w-2xl text-sm font-medium text-slate">
-              Checked by FUT Homes before showing. Area only — no names or numbers. Show interest
-              and FUT Homes handles the introduction. Inspection before payment, always.
+              Checked by FUT Homes before showing. Area only — no names or numbers. Where the
+              student supplied a room video, you can watch it on the card. Show interest and FUT
+              Homes handles the introduction. Inspection before payment, always.
             </p>
           </div>
           <ul className="grid grid-cols-1 gap-3 min-[820px]:grid-cols-2 min-[1100px]:grid-cols-3">
@@ -148,9 +149,19 @@ export default async function RoommatesPage() {
                   <div className="flex items-start justify-between gap-2">
                     <span className="rounded-full bg-sticker-mint px-2.5 py-1 text-xs font-extrabold">HAS ROOM</span>
                     <span className="rounded-full bg-sticker-yellow px-2.5 py-1 text-right text-xs font-extrabold">
-                      {card.video_path ? "Video with FUT Homes" : "No video yet — inspection before payment"}
+                      {card.video_path ? "▶ Watch room video" : "No video yet — inspection before payment"}
                     </span>
                   </div>
+                  {card.video_path && (
+                    <video
+                      src={videoUrl(card.video_path)}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      aria-label={`Room video for the ${summary} roommate space`}
+                      className="aspect-[4/3] w-full rounded-[14px] border-2 border-ink bg-black object-cover"
+                    />
+                  )}
                   <div className="flex flex-col gap-1">
                     <h3 className="text-lg leading-6 font-extrabold">{GENDERS[card.gender]}{card.level ? ` · ${card.level}` : ""} · {area}</h3>
                     <p className="text-sm font-medium text-slate">{ROOM_TYPE_PREFS[card.room_type_pref as keyof typeof ROOM_TYPE_PREFS] ?? card.room_type_pref}</p>

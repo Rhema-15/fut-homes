@@ -56,11 +56,11 @@ export default function RoommateVideoField({ initialPath }: { initialPath?: stri
           <a className="font-semibold underline" href={videoUrl(videoPath)} target="_blank" rel="noopener noreferrer">
             Watch current video
           </a>{" "}
-          · card shows “Video with FUT Homes” and a listing draft can be made.
+          · card shows the playable video and the space can publish in Rooms.
         </p>
       ) : (
         <p className="font-semibold text-amber-800">
-          No video yet — card shows “No video yet” and no listing draft can be made.
+          No video yet — card shows “No video yet” and it cannot publish in Rooms.
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">

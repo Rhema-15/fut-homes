@@ -148,7 +148,7 @@ export default async function RoommatesAdminPage({
 
       {String(sp.saved ?? "") === "edit" && (
         <p role="status" className="rounded-md bg-green-50 p-3 text-sm font-semibold text-green-800">
-          Roommate card saved. The public card and any listing draft now use the edited details.
+          Roommate card saved. The public card and its Rooms listing now use the edited details.
         </p>
       )}
       {String(sp.error ?? "") === "edit" && (
@@ -166,7 +166,7 @@ export default async function RoommatesAdminPage({
       )}
       {String(sp.error ?? "") === "listing" && (
         <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-semibold text-red-800">
-          The listing draft could not be created. Check the application and try again.
+          The Rooms listing could not be created. Check the application and try again.
         </p>
       )}
 
@@ -553,7 +553,7 @@ export default async function RoommatesAdminPage({
                   <div className="flex flex-wrap items-center gap-2 rounded-md bg-neutral-50 p-3">
                     {app.listing_id ? (
                       <Link href={`/admin/listings/${app.listing_id}`} className="rounded-md bg-green-700 px-3 py-2 font-medium text-white">
-                        Open listing draft
+                        Open Rooms listing
                       </Link>
                     ) : (
                       <>
@@ -563,12 +563,12 @@ export default async function RoommatesAdminPage({
                             disabled={makeListingBlocker(app) !== null}
                             className="rounded-md bg-green-700 px-3 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-600"
                           >
-                            Make listing draft
+                            Publish in Rooms
                           </button>
                         </form>
                         <span className="text-neutral-600">
                           {makeListingBlocker(app) ??
-                            `Creates a hidden draft listing with the video at ${formatNaira(listedSharePrice(app))} (owner ${formatNaira(app.budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup included); check and publish.`}
+                            `Publishes this space in Rooms with the video at ${formatNaira(listedSharePrice(app))} (owner ${formatNaira(app.budget)} + ${formatNaira(ROOMMATE_MARKUP)} markup included).`}
                         </span>
                       </>
                     )}
