@@ -4,9 +4,12 @@ import Link from "next/link";
 import { LOCATIONS, isLocation } from "@/lib/locations";
 import { formatNaira, formatWhatsapp, isOneOf, videoUrl } from "@/lib/options";
 import { whatsappLink } from "@/lib/contact";
+import RoommateVideoField from "@/components/admin/roommate-video-field";
 import {
   CLEANLINESS_OPTIONS,
   GENDERS,
+  LEVELS,
+  OCCUPANT_OPTIONS,
   ROOMMATE_STATUS_LABEL,
   SITUATION_BADGE,
   ROOM_TYPE_PREFS,
@@ -30,7 +33,7 @@ import {
   type RoommateStatus,
 } from "@/lib/roommates";
 import { createClient } from "@/lib/supabase/server";
-import { makeRoommateListing, pairRoommates, saveRoommateNote, saveRoommateSituation, setPublicCard, setRoommateStatus } from "./actions";
+import { makeRoommateListing, pairRoommates, saveRoommateEdit, saveRoommateNote, setPublicCard, setRoommateStatus } from "./actions";
 
 export const instant = false;
 
@@ -140,6 +143,18 @@ export default async function RoommatesAdminPage({
         <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm font-semibold text-amber-800">
           That value could not save yet — run migrations 025/026 in Supabase first (SQL Editor → New
           query → paste → Run), then save again.
+        </p>
+      )}
+
+      {String(sp.saved ?? "") === "edit" && (
+        <p role="status" className="rounded-md bg-green-50 p-3 text-sm font-semibold text-green-800">
+          Roommate card saved. The public card and any listing draft now use the edited details.
+        </p>
+      )}
+      {String(sp.error ?? "") === "edit" && (
+        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-semibold text-red-800">
+          That edit could not save. Check the name, WhatsApp number, email, price and occupant
+          counts — already in the room must be less than total occupants — then save again.
         </p>
       )}
 
@@ -395,66 +410,144 @@ export default async function RoommatesAdminPage({
                   )}
                 </div>
 
-                <form
-                  action={saveRoommateSituation.bind(null, app.id)}
-                  className="flex flex-wrap items-center gap-2 rounded-md bg-neutral-50 p-3"
-                >
-                  <span className="font-semibold">
-                    {app.situation ? "Room situation:" : "Applied before we asked — set it:"}
-                  </span>
-                  <select
-                    name="situation"
-                    defaultValue={app.situation ?? ""}
-                    aria-label={`Room situation for ${app.name}`}
-                    className="h-10 rounded-md border border-neutral-300 px-2"
-                  >
-                    <option value="">Not stated</option>
-                    <option value="has_room">Has a room</option>
-                    <option value="needs_room">Needs a room</option>
-                  </select>
-                  <input
-                    name="lodge_name"
-                    defaultValue={app.lodge_name ?? ""}
-                    placeholder="Lodge name (if has room)"
-                    className="h-10 min-w-0 flex-1 rounded-md border border-neutral-300 px-2"
-                  />
-                  <label className="flex items-center gap-1.5">
-                    Move in
-                    <input
-                      type="date"
-                      name="move_in_date"
-                      defaultValue={app.move_in_date ?? ""}
-                      className="h-10 rounded-md border border-neutral-300 px-2"
-                    />
-                  </label>
-                  <select
-                    name="stay_months"
-                    defaultValue={app.stay_months ?? ""}
-                    aria-label={`Length of stay for ${app.name}`}
-                    className="h-10 rounded-md border border-neutral-300 px-2"
-                  >
-                    <option value="">Length not stated</option>
-                    {STAY_MONTH_OPTIONS.map((m) => (
-                      <option key={m} value={m}>{stayLabel(m)}</option>
-                    ))}
-                  </select>
-                  <label className="flex items-center gap-1.5">
-                    <input type="checkbox" name="move_in_flexible" defaultChecked={isFlexibleMoveIn(app)} className="h-5 w-5 accent-green-700" />
-                    Exact date unknown — on resumption
-                  </label>
-                  <label className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      name="listing_permission"
-                      defaultChecked={app.listing_permission === true}
-                      className="h-5 w-5 accent-green-700"
-                    />
-                    Listing permission
-                  </label>
-                  <button type="submit" className="rounded-md bg-neutral-900 px-3 py-2 font-medium text-white">
-                    Save
-                  </button>
-                </form>
+                <details className="rounded-md bg-neutral-50 p-3">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+                    Edit card — details, price and video
+                  </summary>
+                  <form action={saveRoommateEdit.bind(null, app.id)} className="mt-3 flex flex-col gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label className="flex flex-col gap-1 font-semibold">
+                        Name
+                        <input name="name" required defaultValue={app.name} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2" />
+                      </label>
+                      <label className="flex flex-col gap-1 font-semibold">
+                        WhatsApp number
+                        <input name="whatsapp" required inputMode="tel" defaultValue={formatWhatsapp(app.whatsapp)} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2" />
+                      </label>
+                      <label className="flex flex-col gap-1 font-semibold">
+                        Email (optional)
+                        <input name="email" type="email" defaultValue={app.email ?? ""} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2" />
+                      </label>
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="flex flex-col gap-1 font-semibold">
+                          Gender
+                          <select name="gender" defaultValue={app.gender} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2">
+                            {Object.entries(GENDERS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                          </select>
+                        </label>
+                        <label className="flex flex-col gap-1 font-semibold">
+                          Level
+                          <select name="level" defaultValue={app.level ?? ""} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2">
+                            <option value="">Not stated</option>
+                            {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                      <label className="flex flex-col gap-1 font-semibold">
+                        Room situation
+                        <select name="situation" defaultValue={app.situation ?? ""} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2">
+                          <option value="">Not stated — ask</option>
+                          <option value="has_room">Has a room</option>
+                          <option value="needs_room">Needs a room</option>
+                        </select>
+                      </label>
+                      <label className="flex flex-col gap-1 font-semibold">
+                        Lodge name (private, if has room)
+                        <input name="lodge_name" defaultValue={app.lodge_name ?? ""} placeholder="Exact lodge — never shown publicly" className="min-h-11 rounded-md border border-neutral-300 bg-white px-2" />
+                      </label>
+                      <label className="flex flex-col gap-1 font-semibold">
+                        Area
+                        <select name="location" defaultValue={app.location} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2">
+                          <option value="anywhere">Anywhere</option>
+                          {Object.entries(LOCATIONS).map(([v, l]) => <option key={v} value={v}>{l.full}</option>)}
+                        </select>
+                      </label>
+                      <label className="flex flex-col gap-1 font-semibold">
+                        Room type
+                        <select name="room_type_pref" defaultValue={app.room_type_pref} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2">
+                          {Object.entries(ROOM_TYPE_PREFS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </select>
+                      </label>
+                      <label className="flex flex-col gap-1 font-semibold">
+                        Total rent for whole room (has room)
+                        <input name="total_rent" inputMode="numeric" defaultValue={app.total_rent ?? ""} placeholder="e.g. 400000" className="min-h-11 rounded-md border border-neutral-300 bg-white px-2" />
+                      </label>
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="flex flex-col gap-1 font-semibold">
+                          Total occupants
+                          <select name="occupants" defaultValue={app.occupants ?? ""} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2">
+                            <option value="">Not stated</option>
+                            {OCCUPANT_OPTIONS.map((n) => <option key={n} value={n}>{n} total</option>)}
+                          </select>
+                        </label>
+                        <label className="flex flex-col gap-1 font-semibold">
+                          Already in room
+                          <input name="already_occupants" inputMode="numeric" defaultValue={app.already_occupants ?? ""} placeholder="Including student" className="min-h-11 rounded-md border border-neutral-300 bg-white px-2" />
+                        </label>
+                      </div>
+                      <label className="flex flex-col gap-1 font-semibold">
+                        Share / budget owner amount
+                        <input name="budget" inputMode="numeric" defaultValue={app.budget} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2" />
+                        <span className="text-xs font-medium text-neutral-600">Has room: if total rent and total occupants are filled, the share is recalculated from them. Listed price adds the {formatNaira(ROOMMATE_MARKUP)} markup.</span>
+                      </label>
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="flex flex-col gap-1 font-semibold">
+                          Move in
+                          <input type="date" name="move_in_date" defaultValue={app.move_in_date ?? ""} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2" />
+                        </label>
+                        <label className="flex flex-col gap-1 font-semibold">
+                          Length
+                          <select name="stay_months" defaultValue={app.stay_months ?? ""} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2">
+                            <option value="">Not stated</option>
+                            {STAY_MONTH_OPTIONS.map((m) => <option key={m} value={m}>{stayLabel(m)}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                      <label className="flex flex-col gap-1 font-semibold">
+                        Sleep
+                        <select name="sleep" defaultValue={app.sleep} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2">
+                          {Object.entries(SLEEP_OPTIONS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </select>
+                      </label>
+                      <label className="flex flex-col gap-1 font-semibold">
+                        Study
+                        <select name="study" defaultValue={app.study} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2">
+                          {Object.entries(STUDY_OPTIONS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </select>
+                      </label>
+                      <label className="flex flex-col gap-1 font-semibold">
+                        Cleanliness
+                        <select name="cleanliness" defaultValue={app.cleanliness} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2">
+                          {Object.entries(CLEANLINESS_OPTIONS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </select>
+                      </label>
+                      <label className="flex flex-col gap-1 font-semibold">
+                        Social
+                        <select name="social" defaultValue={app.social} className="min-h-11 rounded-md border border-neutral-300 bg-white px-2">
+                          {Object.entries(SOCIAL_OPTIONS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    <label className="flex flex-col gap-1 font-semibold">
+                      Student note
+                      <textarea name="notes" rows={3} defaultValue={app.notes ?? ""} className="rounded-md border border-neutral-300 bg-white px-2 py-2" />
+                    </label>
+                    <RoommateVideoField initialPath={app.video_path} />
+                    <div className="flex flex-wrap gap-4">
+                      <label className="flex min-h-11 items-center gap-2">
+                        <input type="checkbox" name="move_in_flexible" defaultChecked={isFlexibleMoveIn(app)} className="h-5 w-5 accent-green-700" />
+                        Exact date unknown — on resumption
+                      </label>
+                      <label className="flex min-h-11 items-center gap-2">
+                        <input type="checkbox" name="listing_permission" defaultChecked={app.listing_permission === true} className="h-5 w-5 accent-green-700" />
+                        Listing / public card permission
+                      </label>
+                    </div>
+                    <button type="submit" className="min-h-11 self-start rounded-md bg-neutral-900 px-4 py-2 font-medium text-white">
+                      Save changes
+                    </button>
+                  </form>
+                </details>
 
                 {app.situation === "has_room" && (
                   <div className="flex flex-wrap items-center gap-2 rounded-md bg-neutral-50 p-3">
