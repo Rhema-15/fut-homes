@@ -94,14 +94,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
         ) : listing.video_path ? (
           // No photo (roommate spaces often arrive with video only):
           // the video itself is the cover, first frame showing.
-          <>
-            <VideoCover src={videoUrl(listing.video_path)} taken={taken} />
-            <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
-              <span className="flex size-11 items-center justify-center rounded-full border-2 border-ink bg-white/90">
-                <svg width="14" height="14" viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20 7 4" fill="#160b33" /></svg>
-              </span>
-            </span>
-          </>
+          <VideoCover src={videoUrl(listing.video_path)} taken={taken} hoverPlay />
         ) : null}
         {badge && (
           <span
