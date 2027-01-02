@@ -16,6 +16,7 @@ import {
 } from "@/lib/options";
 import { AMENITIES } from "@/lib/amenities";
 import { newYearActive, wasPrice } from "@/lib/new-year";
+import VideoCover from "@/components/public/video-cover";
 
 const SHORT_AMENITY: Record<string, string> = {
   running_water: "Water",
@@ -45,8 +46,8 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
   const level = badgeLevel(listing.agent);
   const shared = listing.room_type === "shared";
   const total = moveInTotal(listing);
-  const newYear = !taken && newYearActive();
-  const was = newYear ? wasPrice(listing.price, listing.fees_note) : null;
+  const was = !taken && newYearActive() ? wasPrice(listing.price, listing.fees_note) : null;
+  const newYear = was !== null;
 
   // One badge only, strongest signal wins.
   const badge = taken
@@ -93,14 +94,14 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
         ) : listing.video_path ? (
           // No photo (roommate spaces often arrive with video only):
           // the video itself is the cover, first frame showing.
-          <video
-            src={videoUrl(listing.video_path)}
-            muted
-            playsInline
-            preload="metadata"
-            aria-hidden="true"
-            className={"absolute inset-0 h-full w-full object-cover " + (taken ? "grayscale" : "")}
-          />
+          <>
+            <VideoCover src={videoUrl(listing.video_path)} taken={taken} />
+            <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+              <span className="flex size-11 items-center justify-center rounded-full border-2 border-ink bg-white/90">
+                <svg width="14" height="14" viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20 7 4" fill="#160b33" /></svg>
+              </span>
+            </span>
+          </>
         ) : null}
         {badge && (
           <span
@@ -158,9 +159,9 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
         <span className="truncate text-[13px] leading-[18px] font-semibold sm:text-sm">{placeLabel(listing)}</span>
         <span className="truncate text-xs leading-4 font-medium text-muted">{meta}</span>
         <span className="mt-auto pt-2.5">
-          <span className={"block truncate text-lg leading-6 font-extrabold tracking-[-0.02em] sm:text-[22px] sm:leading-7 " + (taken ? "line-through" : "")}>
+          <span className={"flex flex-wrap items-baseline gap-x-1.5 text-lg leading-6 font-extrabold tracking-[-0.02em] sm:text-[22px] sm:leading-7 " + (taken ? "line-through" : "")}>
             {was && (
-              <span className="mr-1.5 align-middle text-[13px] font-extrabold text-pink-700 line-through decoration-2 sm:text-sm">
+              <span className="text-[13px] font-extrabold whitespace-nowrap text-pink-700 line-through decoration-2 sm:text-sm">
                 {formatNaira(was)}
               </span>
             )}
@@ -182,7 +183,7 @@ export default function ListingCard({ listing, index = 0 }: { listing: PublicLis
 
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 hidden translate-y-2 flex-col gap-1.5 border-t-2 border-ink bg-white/95 px-3.5 py-2.5 opacity-0 transition-[opacity,transform] duration-200 [@media(hover:hover)]:flex [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100 motion-reduce:transition-none"
+        className="pointer-events-none absolute inset-x-0 bottom-0 hidden translate-y-2 flex-col gap-1.5 border-t-2 border-ink bg-white/95 px-3.5 py-2.5 opacity-0 transition-[opacity,transform] duration-200 sm:[@media(hover:hover)]:flex sm:[@media(hover:hover)]:group-hover:translate-y-0 sm:[@media(hover:hover)]:group-hover:opacity-100 motion-reduce:transition-none"
       >
         {extraAmenities.length > 0 && (
           <span className="flex flex-wrap gap-1">

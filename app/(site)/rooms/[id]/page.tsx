@@ -150,8 +150,8 @@ export default async function ListingPage({ params }: PageProps<"/rooms/[id]">) 
   const inspection = canPay ? await inspectionFee(listing.id) : null;
   const spaces = listing.room_type === "shared" && !taken ? await spacesLeft(listing.id) : null;
   const moveInTotal = listing.price + (listing.agent_fee ?? 0) + (listing.caution_fee ?? 0);
-  const newYear = !taken && newYearActive();
-  const was = newYear ? wasPrice(listing.price, listing.fees_note) : null;
+  const was = !taken && newYearActive() ? wasPrice(listing.price, listing.fees_note) : null;
+  const newYear = was !== null;
   const moreHref = more?.area && !more.label.includes(" near ")
     ? `/rooms?where=${encodeURIComponent("area:" + more.area)}`
     : `/rooms?where=${listing.campus}`;
