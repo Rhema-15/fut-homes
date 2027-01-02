@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { photoUrl, videoUrl } from "@/lib/options";
 import { Icon } from "./icons";
+import VideoCover from "./video-cover";
 
 type Props = {
   photos: string[];
@@ -51,6 +52,26 @@ export default function Gallery({ photos, title, taken, videoPath, videoLabel, b
         }}
         className="no-scrollbar flex aspect-[4/3] snap-x snap-mandatory overflow-x-auto min-[768px]:rounded-lg"
       >
+        {photos.length === 0 && videoPath && (
+          // Video-only room (roommate spaces): the video frame is the
+          // hero, tap opens the player. Never a blank lavender box.
+          <button
+            type="button"
+            aria-label="Watch room video"
+            onClick={() => {
+              setPlaying(true);
+              player.current?.showModal();
+            }}
+            className="relative h-full w-full flex-none snap-center"
+          >
+            <VideoCover src={videoUrl(videoPath)} taken={taken} />
+            <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+              <span className="flex size-16 items-center justify-center rounded-full border-2 border-ink bg-white/90">
+                <Icon name="play" size={22} />
+              </span>
+            </span>
+          </button>
+        )}
         {photos.map((path, i) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img
