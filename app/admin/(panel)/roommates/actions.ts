@@ -18,6 +18,28 @@ async function loadApp(id: string): Promise<RoommateApplication | null> {
 }
 
 
+
+// Some newer listings columns may not exist in the live database yet
+// (admin_note from SQL 008 was missing on 2027-01-02): drop only the
+// column the database names and try again, like the listing form does.
+async function saveListingWithFallback<T extends { error: { code?: string; message: string } | null }>(
+  fields: Record<string, unknown>,
+  run: (fields: Record<string, unknown>) => PromiseLike<T>,
+): Promise<T> {
+  const droppable = ["admin_note", "roommate_gender", "rent_months", "location", "inspection_fee", "spaces_left", "confirmed_at"];
+  const current = { ...fields };
+  let result = await run(current);
+  for (let i = 0; i < droppable.length && result.error && (result.error.code === "42703" || result.error.code === "PGRST204"); i++) {
+    const m = result.error.message.match(/'([a-z_]+)' column/) ?? result.error.message.match(/column "?([a-z_]+)"?/);
+    const col = m?.[1];
+    if (!col || !droppable.includes(col) || !(col in current)) break;
+    console.warn(`listings.${col} is missing in the database; saved roommate listing without it.`);
+    delete current[col];
+    result = await run(current);
+  }
+  return result;
+}
+
 // A has-room student with a video and permission is a listing, not
 // just a card: keep a published shared-room listing in step so the
 // space shows in /rooms and the shared-rooms section too. Public
@@ -50,7 +72,9 @@ async function syncRoommateListing(app: RoommateApplication, publish: boolean): 
   };
 
   if (app.listing_id) {
-    const { error } = await supabase.from("listings").update(fields).eq("id", app.listing_id);
+    const { error } = await saveListingWithFallback(fields, (f) =>
+      supabase.from("listings").update(f).eq("id", app.listing_id as string),
+    );
     if (error) {
       console.error("Roommate listing sync failed:", error.message);
       return null;
@@ -93,18 +117,17 @@ async function syncRoommateListing(app: RoommateApplication, publish: boolean): 
     app.notes ? `Student note: ${app.notes}` : null,
   ].filter(Boolean).join(" ");
 
-  const { data: listing, error: listingError } = await supabase
-    .from("listings")
-    .insert({ agent_id: agentId, admin_note: note, ...fields })
-    .select("id")
-    .single();
+  const { data: listing, error: listingError } = await saveListingWithFallback(
+    { agent_id: agentId, admin_note: note, ...fields },
+    (f) => supabase.from("listings").insert(f).select("id").single(),
+  );
   if (listingError || !listing) {
     console.error("Roommate listing create failed:", listingError?.message);
     return null;
   }
   const { error: linkError } = await supabase
     .from("roommate_applications")
-    .update({ listing_id: listing.id })
+    .update({ listing_id: listing.id, admin_note: app.admin_note?.includes("Rooms listing:") ? app.admin_note : [app.admin_note, `Rooms listing: ${note}`].filter(Boolean).join("\n") })
     .eq("id", app.id);
   if (linkError) console.error("Roommate listing link failed:", linkError.message);
   return listing.id;
