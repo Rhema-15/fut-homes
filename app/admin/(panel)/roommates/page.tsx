@@ -33,7 +33,7 @@ import {
   type RoommateStatus,
 } from "@/lib/roommates";
 import { createClient } from "@/lib/supabase/server";
-import { makeRoommateListing, pairRoommates, saveRoommateEdit, saveRoommateNote, setPublicCard, setRoommateStatus } from "./actions";
+import { deleteRoommateApplication, makeRoommateListing, pairRoommates, saveRoommateEdit, saveRoommateNote, setPublicCard, setRoommateStatus } from "./actions";
 
 export const instant = false;
 
@@ -92,6 +92,10 @@ export default async function RoommatesAdminPage({
   const sp = await searchParams;
   const filterRaw = String(sp.status ?? "all");
   const filter = FILTERS.some((f) => f.id === filterRaw) ? filterRaw : "all";
+  const selectedId = String(sp.app ?? "");
+  const query = String(sp.q ?? "").trim().toLowerCase();
+  const situationRaw = String(sp.situation ?? "all");
+  const situationFilter = ["has_room", "needs_room", "not_stated"].includes(situationRaw) ? situationRaw : "all";
   const supabase = await createClient();
   const [{ data, error }, { data: cheapest }] = await Promise.all([
     supabase
@@ -126,14 +130,27 @@ export default async function RoommatesAdminPage({
     matched: applications.filter((a) => a.status === "matched").length,
     closed: applications.filter((a) => a.status === "closed").length,
   };
-  const visible = filter === "all" ? applications : applications.filter((a) => a.status === filter);
+  const selected = selectedId ? applications.find((a) => a.id === selectedId) ?? null : null;
+  const visible = selected
+    ? [selected]
+    : applications.filter((a) =>
+        (filter === "all" || a.status === filter) &&
+        (situationFilter === "all" ||
+          (situationFilter === "not_stated" ? !a.situation : a.situation === situationFilter)) &&
+        (!query || [a.name, a.whatsapp, a.email ?? "", locationLabel(a), a.lodge_name ?? ""].join(" ").toLowerCase().includes(query)),
+      );
 
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h1 className="text-2xl font-semibold">Roommates</h1>
+        {selected && (
+          <Link href="/admin/roommates" className="mb-2 inline-block text-sm font-semibold underline">
+            ← All roommate applications
+          </Link>
+        )}
+        <h1 className="text-2xl font-semibold">{selected ? selected.name : "Roommates"}</h1>
         <p className="mt-1 text-sm text-neutral-500">
-          Students looking for someone to split a room with. Match by hand, introduce on WhatsApp.
+          {selected ? "Full application. Edit, match, publish or close from here." : "Tap an application to see the full details. Match by hand, introduce on WhatsApp."}
           {counts.new > 0 ? ` ${counts.new} looking.` : ""}
           {` ${applications.filter((a) => a.status === "new" && a.situation === "has_room").length} have a room · ${applications.filter((a) => a.status === "new" && a.situation === "needs_room").length} need a room · ${applications.filter((a) => a.status === "new" && !a.situation).length} not stated.`}
         </p>
@@ -146,6 +163,16 @@ export default async function RoommatesAdminPage({
         </p>
       )}
 
+      {String(sp.deleted ?? "") === "1" && (
+        <p role="status" className="rounded-md bg-green-50 p-3 text-sm font-semibold text-green-800">
+          Application deleted.
+        </p>
+      )}
+      {String(sp.error ?? "") === "delete" && (
+        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-semibold text-red-800">
+          That application could not be deleted. Try again.
+        </p>
+      )}
       {String(sp.saved ?? "") === "edit" && (
         <p role="status" className="rounded-md bg-green-50 p-3 text-sm font-semibold text-green-800">
           Roommate card saved. The public card and its Rooms listing now use the edited details.
@@ -182,19 +209,49 @@ export default async function RoommatesAdminPage({
         </p>
       )}
 
-      <nav className="flex flex-wrap gap-2" aria-label="Filter by status">
-        {FILTERS.map((f) => (
-          <Link
-            key={f.id}
-            href={f.id === "all" ? "/admin/roommates" : `/admin/roommates?status=${f.id}`}
-            className={`rounded-full px-3 py-1.5 text-sm font-medium ${
-              filter === f.id ? "bg-neutral-900 text-white" : "border border-neutral-300"
-            }`}
-          >
-            {f.label} ({counts[f.id]})
-          </Link>
-        ))}
-      </nav>
+      {!selected && (
+        <>
+          <form className="flex flex-wrap gap-2" action="/admin/roommates">
+            {filter !== "all" && <input type="hidden" name="status" value={filter} />}
+            {situationFilter !== "all" && <input type="hidden" name="situation" value={situationFilter} />}
+            <input
+              name="q"
+              defaultValue={String(sp.q ?? "")}
+              placeholder="Search name, number, area or lodge"
+              className="min-w-0 flex-1 rounded-md border border-neutral-300 px-3 py-2 text-sm"
+            />
+            <button className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-semibold text-white">Search</button>
+            {query && <Link href="/admin/roommates" className="rounded-md border border-neutral-300 px-3 py-2 text-sm font-medium">Clear</Link>}
+          </form>
+          <nav className="flex flex-wrap gap-2" aria-label="Filter by status">
+            {FILTERS.map((f) => (
+              <Link
+                key={f.id}
+                href={f.id === "all" ? "/admin/roommates" : `/admin/roommates?status=${f.id}`}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium ${filter === f.id ? "bg-neutral-900 text-white" : "border border-neutral-300"}`}
+              >
+                {f.label} ({counts[f.id]})
+              </Link>
+            ))}
+          </nav>
+          <nav className="flex flex-wrap gap-2" aria-label="Filter by situation">
+            {[
+              { id: "all", label: "Has + needs room" },
+              { id: "has_room", label: "Has room" },
+              { id: "needs_room", label: "Needs room" },
+              { id: "not_stated", label: "Not stated" },
+            ].map((f) => (
+              <Link
+                key={f.id}
+                href={f.id === "all" ? "/admin/roommates" : `/admin/roommates?situation=${f.id}`}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium ${situationFilter === f.id ? "bg-violet-700 text-white" : "border border-neutral-300"}`}
+              >
+                {f.label}
+              </Link>
+            ))}
+          </nav>
+        </>
+      )}
 
       {error ? (
         <p className="rounded-md bg-amber-50 p-3 text-sm">
@@ -208,7 +265,50 @@ export default async function RoommatesAdminPage({
           <Link href="/roommates" className="underline">fut-homes.name.ng/roommates</Link>
         </p>
       ) : visible.length === 0 ? (
-        <p className="text-neutral-600">No applications with this status.</p>
+        <p className="text-neutral-600">No applications match. Clear the search or filter to see everyone.</p>
+      ) : !selected ? (
+        <ul className="flex flex-col gap-2">
+          {visible.map((app) => (
+            <li key={app.id}>
+              <Link
+                href={`/admin/roommates?app=${app.id}`}
+                className="flex items-center gap-3 rounded-lg border border-neutral-200 bg-white p-3 text-sm transition hover:border-violet-400 hover:bg-violet-50"
+              >
+                <span className="flex size-11 flex-none items-center justify-center rounded-full bg-violet-100 text-base font-extrabold text-violet-800" aria-hidden="true">
+                  {app.name.trim().charAt(0).toUpperCase() || "?"}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <strong className="truncate text-[15px]">{app.name}</strong>
+                    <SituationBadge app={app} />
+                    <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[app.status]}`}>
+                      {ROOMMATE_STATUS_LABEL[app.status]}
+                    </span>
+                    {app.situation === "has_room" && isPublicCardLive(app) && (
+                      <span className="rounded bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">Card live</span>
+                    )}
+                    {app.listing_id && (
+                      <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800">In Rooms</span>
+                    )}
+                  </span>
+                  <span className="mt-0.5 block truncate text-neutral-600">
+                    {GENDERS[app.gender]}{app.level ? ` · ${app.level}` : ""} · {locationLabel(app)} · {labelOf(ROOM_TYPE_PREFS, app.room_type_pref)}
+                    {app.situation === "has_room" ? (app.video_path ? " · ▶ video" : " · no video") : ""}
+                  </span>
+                  <span className="block truncate text-xs text-neutral-500">
+                    Applied {new Date(app.created_at).toLocaleDateString("en-NG")}
+                    {staySummary(app) ? ` · ${staySummary(app)}` : ""}
+                  </span>
+                </span>
+                <span className="flex-none text-right">
+                  <strong className="block">{formatNaira(listedSharePrice(app))}</strong>
+                  <span className="text-xs text-neutral-500">{app.situation === "has_room" ? "listed share" : "max share"}</span>
+                </span>
+                <span className="flex-none text-lg text-neutral-400" aria-hidden="true">›</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : (
         <ul className="flex flex-col gap-4">
           {visible.map((app) => {
@@ -624,6 +724,17 @@ export default async function RoommatesAdminPage({
                     Save note
                   </button>
                 </form>
+                <details className="rounded-md border border-red-200 bg-red-50 p-3">
+                  <summary className="cursor-pointer font-semibold text-red-800">Delete this application</summary>
+                  <p className="mt-2 text-neutral-700">
+                    This permanently removes {app.name}&apos;s application{app.listing_id ? " and unpublishes its Rooms listing" : ""}. It cannot be undone.
+                  </p>
+                  <form action={deleteRoommateApplication.bind(null, app.id)} className="mt-2">
+                    <button type="submit" className="min-h-11 rounded-md bg-red-700 px-4 py-2 font-semibold text-white">
+                      Yes, delete permanently
+                    </button>
+                  </form>
+                </details>
               </li>
             );
           })}

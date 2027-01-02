@@ -172,10 +172,10 @@ export async function setRoommateStatus(id: string, status: string) {
 // the other. Same-gender only, matching the public promise.
 export async function pairRoommates(id: string, formData: FormData) {
   const partnerId = String(formData.get("partner_id") ?? "");
-  if (!partnerId || partnerId === id) redirect("/admin/roommates?error=pair");
+  if (!partnerId || partnerId === id) redirect(`/admin/roommates?app=${id}&error=pair`);
   const [app, partner] = await Promise.all([loadApp(id), loadApp(partnerId)]);
   if (!app || !partner || app.status !== "new" || partner.status !== "new" || app.gender !== partner.gender) {
-    redirect("/admin/roommates?error=pair");
+    redirect(`/admin/roommates?app=${id}&error=pair`);
   }
   const supabase = await createClient();
   const { error } = await supabase
@@ -185,7 +185,7 @@ export async function pairRoommates(id: string, formData: FormData) {
     .eq("status", "new");
   if (error) {
     console.error("Roommate pairing failed:", error.message);
-    redirect("/admin/roommates?error=pair");
+    redirect(`/admin/roommates?app=${id}&error=pair`);
   }
   const { error: partnerError } = await supabase
     .from("roommate_applications")
@@ -199,7 +199,7 @@ export async function pairRoommates(id: string, formData: FormData) {
       .from("roommate_applications")
       .update({ status: "new", matched_with: null })
       .eq("id", id);
-    redirect("/admin/roommates?error=pair");
+    redirect(`/admin/roommates?app=${id}&error=pair`);
   }
   await unpublishRoommateListing(app);
   await unpublishRoommateListing(partner);
@@ -275,10 +275,10 @@ export async function saveRoommateNote(id: string, formData: FormData) {
 export async function makeRoommateListing(id: string) {
   const { makeListingBlocker } = await import("@/lib/roommates");
   const app = await loadApp(id);
-  if (!app) redirect("/admin/roommates?error=listing");
-  if (makeListingBlocker(app)) redirect("/admin/roommates?error=listing-blocked");
+  if (!app) redirect(`/admin/roommates?app=${id}&error=listing`);
+  if (makeListingBlocker(app)) redirect(`/admin/roommates?app=${id}&error=listing-blocked`);
   const listingId = await syncRoommateListing(app, true);
-  if (!listingId) redirect("/admin/roommates?error=listing");
+  if (!listingId) redirect(`/admin/roommates?app=${id}&error=listing`);
   revalidatePath("/admin/roommates");
   revalidatePath("/roommates");
   revalidatePath("/rooms");
@@ -310,7 +310,7 @@ export async function saveRoommateEdit(id: string, formData: FormData) {
   const { isOneOf, normalizeWhatsapp } = await import("@/lib/options");
 
   const existing = await loadApp(id);
-  if (!existing) redirect("/admin/roommates?error=edit");
+  if (!existing) redirect(`/admin/roommates?app=${id}&error=edit`);
 
   const text = (key: string) => String(formData.get(key) ?? "").trim();
   const digits = (key: string) => Number(text(key).replace(/\D/g, "")) || 0;
@@ -365,7 +365,7 @@ export async function saveRoommateEdit(id: string, formData: FormData) {
     !isOneOf(CLEANLINESS_OPTIONS, cleanliness) ||
     !isOneOf(SOCIAL_OPTIONS, social) ||
     (videoPath !== "" && !/^listings\/[\w-]+\.(mp4|webm|mov)$/.test(videoPath));
-  if (invalid) redirect("/admin/roommates?error=edit");
+  if (invalid) redirect(`/admin/roommates?app=${id}&error=edit`);
 
   let adminNote = withFlexibleToken(existing.admin_note ?? null, flexible);
   const cardState = publicCardState(existing);
@@ -433,7 +433,7 @@ export async function saveRoommateEdit(id: string, formData: FormData) {
     .eq("id", id);
   if (error) {
     console.error("Roommate edit save failed:", error.message);
-    redirect("/admin/roommates?error=edit");
+    redirect(`/admin/roommates?app=${id}&error=edit`);
   }
 
   // Keep the Rooms listing in step: a live card with a video and
@@ -449,7 +449,7 @@ export async function saveRoommateEdit(id: string, formData: FormData) {
 
   revalidatePath("/admin/roommates");
   revalidatePath("/roommates");
-  redirect("/admin/roommates?saved=edit");
+  redirect(`/admin/roommates?app=${id}&saved=edit`);
 }
 
 // Public card approve / hide / refresh (14-day expiry). Writes the
@@ -458,9 +458,9 @@ export async function saveRoommateEdit(id: string, formData: FormData) {
 export async function setPublicCard(id: string, action: string) {
   const { publicCardBlocker, publicCardExpiry, withCardToken } = await import("@/lib/roommates");
   const app = await loadApp(id);
-  if (!app) redirect("/admin/roommates?error=card");
+  if (!app) redirect(`/admin/roommates?app=${id}&error=card`);
   if ((action === "approve" || action === "refresh") && publicCardBlocker(app)) {
-    redirect("/admin/roommates?error=card-blocked");
+    redirect(`/admin/roommates?app=${id}&error=card-blocked`);
   }
   const expires = publicCardExpiry();
   const status = action === "hide" ? "hidden" : "approved";
@@ -473,7 +473,7 @@ export async function setPublicCard(id: string, action: string) {
   if (error) {
     const { error: tokenError } = await supabase.from("roommate_applications")
       .update({ admin_note: withCardToken(app.admin_note, status, expires) }).eq("id", id);
-    if (tokenError) { console.error("Public card save failed:", tokenError.message); redirect("/admin/roommates?error=card"); }
+    if (tokenError) { console.error("Public card save failed:", tokenError.message); redirect(`/admin/roommates?app=${id}&error=card`); }
   }
   if (status === "approved" && app.video_path && app.listing_permission && app.status === "new") {
     await syncRoommateListing(app, true);
@@ -481,4 +481,32 @@ export async function setPublicCard(id: string, action: string) {
     await unpublishRoommateListing(app);
   }
   revalidatePath("/admin/roommates"); revalidatePath("/roommates"); revalidatePath("/rooms");
+}
+
+// Permanently delete an application (Rhema, 2027-01-02: Ruth had
+// already got a room and asked for her request to be removed).
+// Unpublishes any Rooms listing, unpairs any partner, and removes
+// card interests first so foreign keys cannot block the delete.
+export async function deleteRoommateApplication(id: string) {
+  const supabase = await createClient();
+  const app = await loadApp(id);
+  if (!app) redirect("/admin/roommates?deleted=1");
+  await unpublishRoommateListing(app);
+  if (app.matched_with) {
+    await supabase
+      .from("roommate_applications")
+      .update({ status: "new", matched_with: null })
+      .eq("id", app.matched_with)
+      .eq("matched_with", id);
+  }
+  await supabase.from("roommate_card_interests").delete().eq("application_id", id);
+  const { error } = await supabase.from("roommate_applications").delete().eq("id", id);
+  if (error) {
+    console.error("Roommate application delete failed:", error.message);
+    redirect(`/admin/roommates?app=${id}&error=delete`);
+  }
+  revalidatePath("/admin/roommates");
+  revalidatePath("/roommates");
+  revalidatePath("/rooms");
+  redirect("/admin/roommates?deleted=1");
 }
